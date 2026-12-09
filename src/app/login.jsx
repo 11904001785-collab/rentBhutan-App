@@ -80,7 +80,7 @@ export default function Login() {
           style={styles.forgotButton}
           onPress={() =>
             router.push({
-              pathname: '/forgot-password',
+              pathname: '/forgot_password',
               params: { role },
             })
           }

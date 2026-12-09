@@ -1,10 +1,10 @@
-
 export const COLORS = {
-  primary: '#78D672',
-  primaryDark: '#6CCB66',
+  // Blue is the primary app accent to match the approved RentBhutan UI.
+  primary: '#2B5B9E',
+  primaryDark: '#1F477C',
 
-  secondary: '#2B5B9E',
-  secondaryLight: '#5B84B1',
+  secondary: '#5B84B1',
+  secondaryLight: '#EEF3FA',
 
   background: '#FFFFFF',
   backgroundLight: '#F2F3F5',
