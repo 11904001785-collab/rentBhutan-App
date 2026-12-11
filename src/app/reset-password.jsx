@@ -1,12 +1,16 @@
 import React, { useState } from 'react';
 import {
   View,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
   Text,
   StyleSheet,
   TouchableOpacity,
-  SafeAreaView,
+
   Alert,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import CustomInput from '../components/CustomInput';
@@ -59,7 +63,11 @@ export default function ResetPassword() {
 
   return (
     <SafeAreaView style={styles.container}>
-      <View style={styles.content}>
+      <KeyboardAvoidingView
+        style={{ flex: 1 }}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      >
+        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         <TouchableOpacity
           style={styles.backButton}
           onPress={() => router.back()}
@@ -99,7 +107,8 @@ export default function ResetPassword() {
         >
           <Text style={styles.buttonText}>Reset Password</Text>
         </TouchableOpacity>
-      </View>
+      </ScrollView>
+          </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
@@ -110,8 +119,12 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
   },
   content: {
-    flex: 1,
-    padding: 25,
+    flexGrow: 1,
+    width: '100%',
+    maxWidth: 520,
+    alignSelf: 'center',
+    paddingHorizontal: 22,
+    paddingVertical: 24,
     justifyContent: 'center',
   },
   backButton: {
@@ -145,7 +158,7 @@ const styles = StyleSheet.create({
   },
   button: {
     height: 52,
-    backgroundColor: '#78D672',
+    backgroundColor: '#2B5B9E',
     borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',

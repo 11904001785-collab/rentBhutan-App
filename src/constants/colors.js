@@ -5,6 +5,9 @@ export const COLORS = {
 
   secondary: '#5B84B1',
   secondaryLight: '#EEF3FA',
+  blue: '#2B5B9E',
+  panel: '#F7F9FC',
+  muted: '#6B7280',
 
   background: '#FFFFFF',
   backgroundLight: '#F2F3F5',

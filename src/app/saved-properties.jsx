@@ -1,299 +1,344 @@
+
 import React from 'react';
 import {
   View,
   Text,
-  StyleSheet,
-  SafeAreaView,
+  Image,
   ScrollView,
   TouchableOpacity,
+  StyleSheet,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 
-import { PROPERTIES } from '../data/properties';
+import BottomNavigation from '../components/BottomNavigation';
+import { useProperties } from '../context/PropertiesContext';
 import { useSavedProperties } from '../context/SavedPropertiesContext';
+import { COLORS } from '../constants/colors';
 
-export default function SavedProperties() {
+export default function SavedPropertiesScreen() {
   const router = useRouter();
-  const { savedIds, removeSaved, toggleSaved } = useSavedProperties();
 
-  const savedProperties = PROPERTIES.filter((property) =>
-    savedIds.includes(property.id)
+  const { properties, propertiesLoading } = useProperties();
+  const {
+    savedIds,
+    savedLoading,
+    removeSaved,
+  } = useSavedProperties();
+
+  const savedProperties = properties.filter((property) =>
+    savedIds.includes(String(property.id))
   );
 
-  const formatPrice = (price) => `Nu. ${price.toLocaleString('en-IN')}`;
+  const openDetails = (property) => {
+    router.push({
+      pathname: '/property-details',
+      params: { id: String(property.id) },
+    });
+  };
 
   return (
-    <SafeAreaView style={styles.container}>
-      <View style={styles.header}>
-        <View>
-          <Text style={styles.title}>My Favourite Properties</Text>
+    <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
+      <View style={styles.container}>
+        <ScrollView
+          contentContainerStyle={styles.content}
+          showsVerticalScrollIndicator={false}
+        >
+          <Text style={styles.heading}>My Favourite Properties</Text>
           <Text style={styles.subtitle}>
             Start exploring and save properties you like.
           </Text>
-        </View>
-      </View>
 
-      <ScrollView
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.content}
-      >
-        {savedProperties.length > 0 ? (
-          savedProperties.map((property) => (
-            <View key={property.id} style={styles.propertyCard}>
-              <View style={styles.propertyImage}>
-                <Ionicons name="home-outline" size={42} color="#5B84B1" />
+          {savedLoading || propertiesLoading ? (
+            <View style={styles.empty}>
+              <Text style={styles.emptyText}>Loading saved properties...</Text>
+            </View>
+          ) : savedProperties.length === 0 ? (
+            <View style={styles.empty}>
+              <View style={styles.emptyIcon}>
+                <Ionicons
+                  name="heart-outline"
+                  size={42}
+                  color={COLORS.primary}
+                />
+              </View>
+              <Text style={styles.emptyTitle}>No saved properties yet</Text>
+              <Text style={styles.emptyText}>
+                Explore available rentals and save the properties you like.
+              </Text>
+              <TouchableOpacity
+                style={styles.browseButton}
+                onPress={() => router.replace('/tenant-home')}
+              >
+                <Text style={styles.browseButtonText}>Explore Properties</Text>
+              </TouchableOpacity>
+            </View>
+          ) : (
+            savedProperties.map((property) => (
+              <View style={styles.card} key={String(property.id)}>
+                <TouchableOpacity
+                  activeOpacity={0.9}
+                  onPress={() => openDetails(property)}
+                >
+                  {property.imageUri ? (
+                    <Image
+                      source={{ uri: property.imageUri }}
+                      style={styles.propertyImage}
+                    />
+                  ) : (
+                    <View style={styles.imagePlaceholder}>
+                      <Ionicons
+                        name="home-outline"
+                        size={38}
+                        color={COLORS.primary}
+                      />
+                      <Text style={styles.placeholderText}>
+                        Property Image
+                      </Text>
+                    </View>
+                  )}
+                </TouchableOpacity>
 
                 <TouchableOpacity
                   style={styles.heartButton}
-                  onPress={() => toggleSaved(property.id)}
+                  onPress={() => removeSaved(property.id)}
+                  accessibilityLabel="Remove from saved properties"
                 >
-                  <Ionicons name="heart" size={22} color="#E05252" />
+                  <Ionicons name="heart" size={22} color="#D83B55" />
                 </TouchableOpacity>
-              </View>
 
-              <View style={styles.propertyDetails}>
-                <Text style={styles.propertyTitle}>{property.title}</Text>
-
-                <View style={styles.locationRow}>
-                  <Ionicons
-                    name="location-outline"
-                    size={15}
-                    color="#6B7280"
-                  />
-                  <Text style={styles.locationText}>
-                    {property.location}
-                  </Text>
-                </View>
-
-                <Text style={styles.price}>
-                  {formatPrice(property.price)}
-                  <Text style={styles.perMonth}> / month</Text>
-                </Text>
-
-                <View style={styles.specifications}>
-                  <Text style={styles.specText}>
-                    <Ionicons name="bed-outline" size={15} />{' '}
-                    {property.bedrooms} Bedrooms
+                <View style={styles.cardBody}>
+                  <Text style={styles.propertyTitle} numberOfLines={1}>
+                    {property.title}
                   </Text>
 
-                  <Text style={styles.specText}>
-                    <Ionicons name="water-outline" size={15} />{' '}
-                    {property.bathrooms} Washrooms
+                  <View style={styles.locationRow}>
+                    <Ionicons
+                      name="location-outline"
+                      size={15}
+                      color={COLORS.textSecondary}
+                    />
+                    <Text style={styles.location}>{property.location}</Text>
+                  </View>
+
+                  <Text style={styles.price}>
+                    Nu. {Number(property.price).toLocaleString('en-IN')}
+                    <Text style={styles.month}> / month</Text>
                   </Text>
-                </View>
 
-                <View style={styles.actions}>
-                  <TouchableOpacity
-                    style={styles.removeButton}
-                    onPress={() => removeSaved(property.id)}
-                  >
-                    <Text style={styles.removeText}>Remove</Text>
-                  </TouchableOpacity>
+                  <View style={styles.specs}>
+                    <Text style={styles.spec}>
+                      <Ionicons name="bed-outline" size={14} />
+                      {' '}{property.bedrooms} Bedroom(s)
+                    </Text>
+                    <Text style={styles.spec}>
+                      <Ionicons name="water-outline" size={14} />
+                      {' '}{property.bathrooms} Bathroom(s)
+                    </Text>
+                  </View>
 
-                  <TouchableOpacity
-                    style={styles.viewButton}
-                    onPress={() =>
-                      router.push({
-                        pathname: '/property-details',
-                        params: { id: property.id },
-                      })
-                    }
-                  >
-                    <Text style={styles.viewText}>View Details</Text>
-                  </TouchableOpacity>
+                  <View style={styles.actions}>
+                    <TouchableOpacity
+                      style={styles.removeButton}
+                      onPress={() => removeSaved(property.id)}
+                    >
+                      <Text style={styles.removeText}>Remove</Text>
+                    </TouchableOpacity>
+
+                    <TouchableOpacity
+                      style={styles.detailsButton}
+                      onPress={() => openDetails(property)}
+                    >
+                      <Text style={styles.detailsText}>View Details</Text>
+                    </TouchableOpacity>
+                  </View>
                 </View>
               </View>
-            </View>
-          ))
-        ) : (
-          <View style={styles.emptyContainer}>
-            <View style={styles.emptyIcon}>
-              <Ionicons name="heart-outline" size={43} color="#5B84B1" />
-            </View>
+            ))
+          )}
+        </ScrollView>
 
-            <Text style={styles.emptyTitle}>No Saved Properties Yet</Text>
-
-            <Text style={styles.emptyText}>
-              Start exploring and save properties you like. They will appear
-              here.
-            </Text>
-
-            <TouchableOpacity
-              style={styles.exploreButton}
-              onPress={() => router.replace('/tenant-home')}
-            >
-              <Text style={styles.exploreButtonText}>Explore Properties</Text>
-            </TouchableOpacity>
-          </View>
-        )}
-      </ScrollView>
-
-      <View style={styles.bottomBar}>
-        <TouchableOpacity
-          style={styles.tabItem}
-          onPress={() => router.replace('/tenant-home')}
-        >
-          <Ionicons name="home-outline" size={22} color="#777777" />
-          <Text style={styles.tabText}>Home</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity style={styles.tabItem}>
-          <Ionicons name="heart" size={22} color="#2B5B9E" />
-          <Text style={styles.activeTabText}>Saved</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={styles.tabItem}
-          onPress={() =>
-            alert('Chat functionality will be added in a later stage.')
-          }
-        >
-          <Ionicons name="chatbubble-outline" size={22} color="#777777" />
-          <Text style={styles.tabText}>Chat</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={styles.tabItem}
-          onPress={() =>
-            alert('Profile functionality will be added in a later stage.')
-          }
-        >
-          <Ionicons name="person-outline" size={22} color="#777777" />
-          <Text style={styles.tabText}>Profile</Text>
-        </TouchableOpacity>
+        <BottomNavigation role="tenant" active="saved" />
       </View>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#FFFFFF' },
-  header: {
-    paddingHorizontal: 20,
-    paddingTop: 20,
-    paddingBottom: 18,
+  safeArea: {
+    flex: 1,
+    backgroundColor: COLORS.background,
   },
-  title: { fontSize: 21, fontWeight: 'bold', color: '#1A1A1A' },
+  container: {
+    flex: 1,
+    backgroundColor: '#F7F8FA',
+  },
+  content: {
+    width: '100%',
+    maxWidth: 720,
+    alignSelf: 'center',
+    paddingHorizontal: 17,
+    paddingTop: 22,
+    paddingBottom: 26,
+    flexGrow: 1,
+  },
+  heading: {
+    fontSize: 23,
+    fontWeight: '700',
+    color: COLORS.text,
+  },
   subtitle: {
     fontSize: 13,
-    color: '#6B7280',
+    color: COLORS.textSecondary,
     marginTop: 7,
-    lineHeight: 19,
+    marginBottom: 22,
   },
-  content: { paddingHorizontal: 18, paddingBottom: 20 },
-  propertyCard: {
-    borderWidth: 1,
-    borderColor: '#E5E7EB',
+  card: {
+    backgroundColor: COLORS.white,
     borderRadius: 14,
+    marginBottom: 18,
     overflow: 'hidden',
-    marginBottom: 17,
-    backgroundColor: '#FFFFFF',
+    elevation: 2,
   },
   propertyImage: {
-    height: 135,
-    backgroundColor: '#EAF0F8',
+    width: '100%',
+    aspectRatio: 1.65,
+  },
+  imagePlaceholder: {
+    width: '100%',
+    aspectRatio: 1.65,
+    backgroundColor: COLORS.secondaryLight,
     alignItems: 'center',
     justifyContent: 'center',
+    gap: 7,
+  },
+  placeholderText: {
+    color: COLORS.primary,
+    fontSize: 12,
   },
   heartButton: {
     position: 'absolute',
-    top: 10,
-    right: 10,
-    width: 37,
-    height: 37,
+    top: 12,
+    right: 12,
+    width: 38,
+    height: 38,
     borderRadius: 20,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: COLORS.white,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  propertyDetails: { padding: 14 },
-  propertyTitle: { fontSize: 16, fontWeight: 'bold', color: '#1A1A1A' },
+  cardBody: {
+    padding: 15,
+  },
+  propertyTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: COLORS.text,
+  },
   locationRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    marginTop: 7,
     gap: 4,
-    marginTop: 8,
   },
-  locationText: { fontSize: 12, color: '#6B7280' },
+  location: {
+    flex: 1,
+    fontSize: 12,
+    color: COLORS.textSecondary,
+  },
   price: {
-    fontSize: 17,
-    fontWeight: 'bold',
-    color: '#2B5B9E',
-    marginTop: 12,
+    fontSize: 18,
+    fontWeight: '700',
+    color: COLORS.primary,
+    marginTop: 10,
   },
-  perMonth: { fontSize: 12, color: '#6B7280', fontWeight: 'normal' },
-  specifications: {
+  month: {
+    fontSize: 12,
+    fontWeight: '400',
+    color: COLORS.textSecondary,
+  },
+  specs: {
     flexDirection: 'row',
-    gap: 20,
+    flexWrap: 'wrap',
+    gap: 18,
     marginTop: 12,
   },
-  specText: { fontSize: 12, color: '#6B7280' },
-  actions: { flexDirection: 'row', gap: 10, marginTop: 17 },
+  spec: {
+    fontSize: 12,
+    color: COLORS.textSecondary,
+  },
+  actions: {
+    flexDirection: 'row',
+    gap: 10,
+    marginTop: 16,
+  },
   removeButton: {
     flex: 1,
-    height: 40,
+    minHeight: 44,
     borderWidth: 1,
-    borderColor: '#2B5B9E',
-    borderRadius: 8,
+    borderColor: COLORS.border,
+    borderRadius: 9,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  removeText: { color: '#2B5B9E', fontSize: 13, fontWeight: '600' },
-  viewButton: {
+  removeText: {
+    color: COLORS.error,
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  detailsButton: {
     flex: 1,
-    height: 40,
-    backgroundColor: '#2B5B9E',
-    borderRadius: 8,
+    minHeight: 44,
+    backgroundColor: COLORS.primary,
+    borderRadius: 9,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  viewText: { color: '#FFFFFF', fontSize: 13, fontWeight: '600' },
-  emptyContainer: {
+  detailsText: {
+    color: COLORS.white,
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  empty: {
+    flex: 1,
+    minHeight: 300,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 25,
-    paddingTop: 100,
+    padding: 25,
   },
   emptyIcon: {
-    width: 85,
-    height: 85,
-    borderRadius: 45,
-    backgroundColor: '#EEF3FA',
+    width: 78,
+    height: 78,
+    borderRadius: 40,
+    backgroundColor: COLORS.secondaryLight,
     alignItems: 'center',
     justifyContent: 'center',
+    marginBottom: 17,
   },
   emptyTitle: {
     fontSize: 17,
-    fontWeight: 'bold',
-    color: '#1A1A1A',
-    marginTop: 20,
+    fontWeight: '700',
+    color: COLORS.text,
+    textAlign: 'center',
   },
   emptyText: {
     fontSize: 13,
-    color: '#6B7280',
+    color: COLORS.textSecondary,
     textAlign: 'center',
     lineHeight: 20,
     marginTop: 8,
   },
-  exploreButton: {
-    backgroundColor: '#2B5B9E',
-    paddingHorizontal: 24,
-    paddingVertical: 13,
-    borderRadius: 9,
-    marginTop: 22,
+  browseButton: {
+    backgroundColor: COLORS.primary,
+    borderRadius: 25,
+    paddingHorizontal: 23,
+    paddingVertical: 12,
+    marginTop: 20,
   },
-  exploreButtonText: { color: '#FFFFFF', fontWeight: '600', fontSize: 13 },
-  bottomBar: {
-    height: 65,
-    flexDirection: 'row',
-    borderTopWidth: 1,
-    borderTopColor: '#E5E7EB',
-    backgroundColor: '#FFFFFF',
-    justifyContent: 'space-around',
-    alignItems: 'center',
+  browseButtonText: {
+    color: COLORS.white,
+    fontSize: 14,
+    fontWeight: '600',
   },
-  tabItem: { alignItems: 'center', justifyContent: 'center', gap: 3 },
-  activeTabText: { color: '#2B5B9E', fontSize: 11, fontWeight: '600' },
-  tabText: { color: '#777777', fontSize: 11 },
 });

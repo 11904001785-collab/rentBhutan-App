@@ -33,7 +33,8 @@ export default function PrimaryButton({
 const styles = StyleSheet.create({
   button: {
     backgroundColor: COLORS.primary,
-    paddingVertical: 15,
+    minHeight: 50,
+    paddingVertical: 13,
     paddingHorizontal: 20,
     borderRadius: 25,
     alignItems: 'center',
@@ -41,7 +42,7 @@ const styles = StyleSheet.create({
   },
 
   buttonText: {
-    color: COLORS.text,
+    color: COLORS.white,
     fontSize: 16,
     fontWeight: '600',
   },

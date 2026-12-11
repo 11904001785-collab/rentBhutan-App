@@ -3,13 +3,14 @@ import {
   View,
   Text,
   StyleSheet,
-  SafeAreaView,
+
   ScrollView,
   TextInput,
   TouchableOpacity,
   KeyboardAvoidingView,
   Platform,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 
@@ -53,7 +54,7 @@ export default function SearchFilterScreen() {
   const [maxPrice, setMaxPrice] = useState(String(params.maxPrice || '100100'));
   const [bedrooms, setBedrooms] = useState(String(params.bedrooms || 'Any'));
   const [bathrooms, setBathrooms] = useState(String(params.bathrooms || 'Any'));
-  const [furniture, setFurniture] = useState(String(params.furniture || 'Any'));
+  const [furniture, setFurniture] = useState(String(params.furnished || params.furniture || 'Any'));
 
   const applyFilters = () => {
     const min = Math.max(0, Number(minPrice) || 0);
@@ -68,7 +69,7 @@ export default function SearchFilterScreen() {
         maxPrice: String(Math.max(min, max)),
         bedrooms,
         bathrooms,
-        furniture,
+        furnished: furniture,
       },
     });
   };
@@ -248,7 +249,14 @@ const styles = StyleSheet.create({
     color: COLORS.text,
   },
   headerSpacer: { width: 40 },
-  content: { paddingHorizontal: 20, paddingTop: 18, paddingBottom: 28 },
+  content: {
+    width: '100%',
+    maxWidth: 680,
+    alignSelf: 'center',
+    paddingHorizontal: 18,
+    paddingTop: 18,
+    paddingBottom: 30,
+  },
   searchBox: {
     minHeight: 52,
     borderRadius: 15,
@@ -334,15 +342,16 @@ const styles = StyleSheet.create({
   footer: {
     flexDirection: 'row',
     gap: 11,
-    paddingHorizontal: 20,
-    paddingTop: 12,
+    paddingHorizontal: 16,
+    paddingTop: 10,
     paddingBottom: 14,
     borderTopWidth: 1,
     borderTopColor: '#E9EDF2',
     backgroundColor: '#FFFFFF',
   },
   clearButton: {
-    width: 104,
+    minWidth: 92,
+    paddingHorizontal: 14,
     height: 50,
     borderRadius: 13,
     borderWidth: 1,

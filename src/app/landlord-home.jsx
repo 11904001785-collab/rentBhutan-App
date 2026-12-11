@@ -1,395 +1,503 @@
+
 import React from 'react';
 import {
   View,
   Text,
-  StyleSheet,
-  SafeAreaView,
   ScrollView,
   TouchableOpacity,
+  Image,
   Alert,
+  StyleSheet,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useRouter } from 'expo-router';
+import { useProperties } from '../context/PropertiesContext';
+import { COLORS } from '../constants/colors';
+import BottomNavigation from '../components/BottomNavigation';
 
-const landlordProperties = [
-  {
-    id: '1',
-    title: '2BHK Apartment',
-    location: 'Babesa, Thimphu',
-    price: 'Nu. 12,000',
-    status: 'Available',
-  },
-  {
-    id: '2',
-    title: 'Family House',
-    location: 'Changjiji, Thimphu',
-    price: 'Nu. 18,000',
-    status: 'Rented',
-  },
-];
+export default function LandlordHomeScreen() {
+  const router = useRouter();
+  const { properties, deleteProperty, updateProperty } = useProperties();
 
-export default function LandlordHome() {
+  const total = properties.length;
+  const available = properties.filter(
+    (p) => p.available !== false
+  ).length;
+  const unavailable = total - available;
+
+  const confirmDelete = (property) => {
+    Alert.alert(
+      'Delete Property',
+      `Are you sure you want to delete "${property.title}"?`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: () => deleteProperty(property.id),
+        },
+      ]
+    );
+  };
+
+  const toggleAvailability = (property) => {
+    updateProperty(property.id, {
+      available: property.available === false,
+    });
+  };
+
   return (
-    <SafeAreaView style={styles.container}>
-      <ScrollView showsVerticalScrollIndicator={false}>
+    <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
+      <View style={styles.screen}>
+      <ScrollView
+        style={styles.container}
+        contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
+      >
+        {/* Dashboard Header */}
         <View style={styles.header}>
           <View>
-            <Text style={styles.greeting}>Hello, Landlord</Text>
-            <Text style={styles.subtitle}>Manage your rental properties</Text>
-          </View>
-
-          <TouchableOpacity style={styles.notificationButton}>
-            <Ionicons name="notifications-outline" size={24} color="#2B5B9E" />
-          </TouchableOpacity>
-        </View>
-
-        <View style={styles.welcomeCard}>
-          <View style={styles.welcomeTextContainer}>
-            <Text style={styles.welcomeTitle}>Your Properties</Text>
-            <Text style={styles.welcomeSubtitle}>
-              Manage your listings in one place.
+            <Text style={styles.greeting}>Landlord Dashboard</Text>
+            <Text style={styles.subtitle}>
+              Manage your rental properties
             </Text>
           </View>
 
-          <Ionicons name="business-outline" size={48} color="#FFFFFF" />
+          <TouchableOpacity
+            style={styles.avatar}
+            onPress={() => router.push('/profile')}
+          >
+            <Text style={styles.avatarText}>L</Text>
+          </TouchableOpacity>
         </View>
 
-        <View style={styles.statsContainer}>
+        {/* Dashboard Statistics */}
+        <View style={styles.statsRow}>
           <View style={styles.statCard}>
-            <Ionicons name="home-outline" size={24} color="#2B5B9E" />
-            <Text style={styles.statNumber}>2</Text>
-            <Text style={styles.statLabel}>Total Listings</Text>
+            <Text style={styles.statNumber}>{total}</Text>
+            <Text style={styles.statLabel}>Total</Text>
           </View>
 
           <View style={styles.statCard}>
-            <Ionicons name="checkmark-circle-outline" size={24} color="#2B5B9E" />
-            <Text style={styles.statNumber}>1</Text>
+            <Text style={[styles.statNumber, { color: '#16A36A' }]}>
+              {available}
+            </Text>
             <Text style={styles.statLabel}>Available</Text>
           </View>
 
           <View style={styles.statCard}>
-            <Ionicons name="key-outline" size={24} color="#2B5B9E" />
-            <Text style={styles.statNumber}>1</Text>
-            <Text style={styles.statLabel}>Rented</Text>
+            <Text style={[styles.statNumber, { color: '#D97706' }]}>
+              {unavailable}
+            </Text>
+            <Text style={styles.statLabel}>Unavailable</Text>
           </View>
         </View>
 
-        <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>My Properties</Text>
+        {/* Add Property Button */}
+        <TouchableOpacity
+          style={styles.addButton}
+          onPress={() => router.push('/add-property')}
+        >
+          <Text style={styles.addButtonText}>
+            ＋ Add New Property
+          </Text>
+        </TouchableOpacity>
 
-          <TouchableOpacity
-            onPress={() =>
-              Alert.alert('Add Property', 'The property form will be created next.')
-            }
-          >
-            <Text style={styles.addText}>+ Add Property</Text>
-          </TouchableOpacity>
+        {/* Properties Section */}
+        <View style={styles.sectionHeader}>
+          <Text style={styles.sectionTitle}>Your Properties</Text>
+          <Text style={styles.count}>{total} listings</Text>
         </View>
 
-        {landlordProperties.map((property) => (
-          <View key={property.id} style={styles.propertyCard}>
-            <View style={styles.propertyImage}>
-              <Ionicons name="home-outline" size={40} color="#5B84B1" />
-            </View>
+        <Text style={styles.notice}>
+          Demo listings are shown here. Landlord account ownership will be
+          connected when authentication and the database are implemented.
+        </Text>
 
-            <View style={styles.propertyDetails}>
-              <View style={styles.propertyTitleRow}>
-                <Text style={styles.propertyTitle}>{property.title}</Text>
+        {properties.length === 0 ? (
+          <View style={styles.empty}>
+            <Text style={styles.emptyTitle}>No properties yet</Text>
+            <Text style={styles.emptyText}>
+              Add your first rental property to get started.
+            </Text>
+          </View>
+        ) : (
+          properties.map((property) => (
+            <View key={property.id} style={styles.propertyCard}>
+              {property.imageUri ? (
+                <Image
+                  source={{ uri: property.imageUri }}
+                  style={styles.propertyImage}
+                />
+              ) : (
+                <View style={styles.imagePlaceholder}>
+                  <Text style={styles.placeholderText}>Property</Text>
+                </View>
+              )}
 
-                <View
-                  style={[
-                    styles.statusBadge,
-                    property.status === 'Rented'
-                      ? styles.rentedBadge
-                      : styles.availableBadge,
-                  ]}
-                >
+              <View style={styles.cardBody}>
+                <View style={styles.titleRow}>
                   <Text
+                    style={styles.propertyTitle}
+                    numberOfLines={1}
+                  >
+                    {property.title}
+                  </Text>
+
+                  <View
                     style={[
-                      styles.statusText,
-                      property.status === 'Rented'
-                        ? styles.rentedText
-                        : styles.availableText,
+                      styles.status,
+                      property.available === false
+                        ? styles.unavailableStatus
+                        : styles.availableStatus,
                     ]}
                   >
-                    {property.status}
-                  </Text>
+                    <Text
+                      style={[
+                        styles.statusText,
+                        property.available === false
+                          ? styles.unavailableText
+                          : styles.availableText,
+                      ]}
+                    >
+                      {property.available === false
+                        ? 'Unavailable'
+                        : 'Available'}
+                    </Text>
+                  </View>
+                </View>
+
+                <Text style={styles.location}>
+                  {property.location}
+                </Text>
+
+                <Text style={styles.price}>
+                  Nu. {Number(property.price).toLocaleString('en-IN')}
+                  <Text style={styles.month}> / month</Text>
+                </Text>
+
+                {/* Property Actions */}
+                <View style={styles.actions}>
+                  <TouchableOpacity
+                    style={styles.editButton}
+                    onPress={() =>
+                      router.push({
+                        pathname: '/add-property',
+                        params: { id: String(property.id) },
+                      })
+                    }
+                  >
+                    <Text style={styles.editText}>Edit</Text>
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    style={styles.toggleButton}
+                    onPress={() => toggleAvailability(property)}
+                  >
+                    <Text style={styles.toggleText}>
+                      {property.available === false
+                        ? 'Make Available'
+                        : 'Mark Unavailable'}
+                    </Text>
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    style={styles.deleteButton}
+                    onPress={() => confirmDelete(property)}
+                  >
+                    <Text style={styles.deleteText}>Delete</Text>
+                  </TouchableOpacity>
                 </View>
               </View>
-
-              <View style={styles.locationRow}>
-                <Ionicons name="location-outline" size={14} color="#6B7280" />
-                <Text style={styles.locationText}>{property.location}</Text>
-              </View>
-
-              <Text style={styles.price}>{property.price} / month</Text>
-
-              <View style={styles.actionRow}>
-                <TouchableOpacity
-                  style={styles.manageButton}
-                  onPress={() =>
-                    Alert.alert('Manage Property', 'Property management will be added next.')
-                  }
-                >
-                  <Text style={styles.manageButtonText}>Manage</Text>
-                </TouchableOpacity>
-
-                <TouchableOpacity
-                  style={styles.moreButton}
-                  onPress={() =>
-                    Alert.alert('Property Options', 'More property options will be added later.')
-                  }
-                >
-                  <Ionicons name="ellipsis-horizontal" size={22} color="#2B5B9E" />
-                </TouchableOpacity>
-              </View>
             </View>
-          </View>
-        ))}
-
-        <View style={styles.bottomSpace} />
+          ))
+        )}
       </ScrollView>
 
-      <View style={styles.bottomBar}>
-        <TouchableOpacity style={styles.tabItem}>
-          <Ionicons name="grid" size={22} color="#2B5B9E" />
-          <Text style={styles.activeTabText}>Home</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity style={styles.tabItem}>
-          <Ionicons name="home-outline" size={22} color="#777777" />
-          <Text style={styles.tabText}>Properties</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity style={styles.tabItem}>
-          <Ionicons name="chatbubble-outline" size={22} color="#777777" />
-          <Text style={styles.tabText}>Chat</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity style={styles.tabItem}>
-          <Ionicons name="person-outline" size={22} color="#777777" />
-          <Text style={styles.tabText}>Profile</Text>
-        </TouchableOpacity>
-      </View>
+      {/* Landlord Bottom Navigation */}
+      <BottomNavigation role="landlord" active="home" />
+    </View>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
+  safeArea: { flex: 1, backgroundColor: '#F7F8FA' },
+  screen: {
+    flex: 1,
+    backgroundColor: '#F7F8FA',
+  },
+
   container: {
     flex: 1,
-    backgroundColor: '#FFFFFF',
   },
+
+  content: {
+    width: '100%',
+    maxWidth: 720,
+    alignSelf: 'center',
+    paddingHorizontal: 17,
+    paddingTop: 18,
+    paddingBottom: 26,
+  },
+
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: 20,
-    paddingTop: 15,
-    paddingBottom: 20,
+    marginBottom: 22,
   },
+
   greeting: {
-    fontSize: 23,
+    flexShrink: 1,
+    fontSize: 22,
+    lineHeight: 29,
     fontWeight: 'bold',
-    color: '#1A1A1A',
+    color: COLORS.primary,
   },
+
   subtitle: {
-    fontSize: 14,
-    color: '#6B7280',
+    color: '#777777',
     marginTop: 5,
+    fontSize: 13,
   },
-  notificationButton: {
+
+  avatar: {
     width: 43,
     height: 43,
-    borderRadius: 13,
-    backgroundColor: '#EEF3FA',
-    alignItems: 'center',
+    borderRadius: 22,
+    backgroundColor: '#E5EDF8',
     justifyContent: 'center',
-  },
-  welcomeCard: {
-    marginHorizontal: 20,
-    backgroundColor: '#2B5B9E',
-    borderRadius: 15,
-    padding: 20,
-    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
   },
-  welcomeTextContainer: {
-    flex: 1,
-    paddingRight: 10,
-  },
-  welcomeTitle: {
-    fontSize: 19,
+
+  avatarText: {
+    color: COLORS.primary,
+    fontSize: 18,
     fontWeight: 'bold',
-    color: '#FFFFFF',
   },
-  welcomeSubtitle: {
-    fontSize: 13,
-    color: '#EAF0F8',
-    marginTop: 7,
-    lineHeight: 19,
-  },
-  statsContainer: {
+
+  statsRow: {
     flexDirection: 'row',
-    paddingHorizontal: 20,
-    marginTop: 20,
     gap: 10,
+    marginBottom: 18,
   },
+
   statCard: {
     flex: 1,
-    backgroundColor: '#F2F3F5',
+    backgroundColor: '#FFFFFF',
+    paddingVertical: 17,
     borderRadius: 12,
-    paddingVertical: 15,
     alignItems: 'center',
+    elevation: 1,
   },
+
   statNumber: {
-    fontSize: 22,
+    fontSize: 23,
     fontWeight: 'bold',
-    color: '#1A1A1A',
-    marginTop: 8,
+    color: COLORS.primary,
   },
+
   statLabel: {
-    fontSize: 11,
-    color: '#6B7280',
+    color: '#777777',
+    fontSize: 12,
     marginTop: 4,
-    textAlign: 'center',
   },
+
+  addButton: {
+    backgroundColor: COLORS.primary,
+    padding: 15,
+    borderRadius: 10,
+    alignItems: 'center',
+    marginBottom: 25,
+  },
+
+  addButtonText: {
+    color: '#FFFFFF',
+    fontSize: 15,
+    fontWeight: 'bold',
+  },
+
   sectionHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginHorizontal: 20,
-    marginTop: 28,
-    marginBottom: 15,
   },
+
   sectionTitle: {
-    fontSize: 17,
+    fontSize: 18,
     fontWeight: 'bold',
-    color: '#1A1A1A',
+    color: '#222222',
   },
-  addText: {
-    color: '#2B5B9E',
-    fontWeight: '600',
-    fontSize: 13,
+
+  count: {
+    color: '#777777',
+    fontSize: 12,
   },
+
+  notice: {
+    fontSize: 12,
+    lineHeight: 18,
+    color: '#777777',
+    marginTop: 8,
+    marginBottom: 14,
+  },
+
   propertyCard: {
-    marginHorizontal: 20,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 13,
     marginBottom: 15,
-    borderWidth: 1,
-    borderColor: '#E5E7EB',
-    borderRadius: 14,
     overflow: 'hidden',
+    elevation: 2,
   },
+
   propertyImage: {
-    height: 125,
-    backgroundColor: '#EAF0F8',
-    alignItems: 'center',
+    width: '100%',
+    aspectRatio: 1.7,
+  },
+
+  imagePlaceholder: {
+    width: '100%',
+    aspectRatio: 1.7,
+    backgroundColor: '#E8EEF6',
     justifyContent: 'center',
-  },
-  propertyDetails: {
-    padding: 14,
-  },
-  propertyTitleRow: {
-    flexDirection: 'row',
     alignItems: 'center',
+  },
+
+  placeholderText: {
+    color: COLORS.primary,
+    fontWeight: '600',
+  },
+
+  cardBody: {
+    padding: 13,
+  },
+
+  titleRow: {
+    flexDirection: 'row',
     justifyContent: 'space-between',
+    alignItems: 'center',
     gap: 8,
   },
+
   propertyTitle: {
     flex: 1,
     fontSize: 15,
     fontWeight: 'bold',
-    color: '#1A1A1A',
+    color: '#222222',
   },
-  statusBadge: {
+
+  status: {
+    borderRadius: 20,
     paddingHorizontal: 9,
     paddingVertical: 5,
-    borderRadius: 6,
   },
-  availableBadge: {
-    backgroundColor: '#EAF0F8',
+
+  availableStatus: {
+    backgroundColor: '#E5F6ED',
   },
-  rentedBadge: {
-    backgroundColor: '#F2F3F5',
+
+  unavailableStatus: {
+    backgroundColor: '#FFF0D9',
   },
+
   statusText: {
     fontSize: 10,
     fontWeight: '600',
   },
+
   availableText: {
-    color: '#2B5B9E',
+    color: '#16834F',
   },
-  rentedText: {
-    color: '#6B7280',
+
+  unavailableText: {
+    color: '#B36B00',
   },
-  locationRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginTop: 9,
-    gap: 4,
-  },
-  locationText: {
-    fontSize: 12,
-    color: '#6B7280',
-  },
-  price: {
-    fontSize: 15,
-    fontWeight: 'bold',
-    color: '#2B5B9E',
-    marginTop: 12,
-  },
-  actionRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginTop: 14,
-    gap: 10,
-  },
-  manageButton: {
-    flex: 1,
-    height: 39,
-    borderRadius: 8,
-    backgroundColor: '#2B5B9E',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  manageButtonText: {
-    color: '#FFFFFF',
-    fontSize: 13,
-    fontWeight: '600',
-  },
-  moreButton: {
-    width: 40,
-    height: 39,
-    borderWidth: 1,
-    borderColor: '#DCE3ED',
-    borderRadius: 8,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  bottomSpace: {
-    height: 20,
-  },
-  bottomBar: {
-    height: 65,
-    flexDirection: 'row',
-    borderTopWidth: 1,
-    borderTopColor: '#E5E7EB',
-    backgroundColor: '#FFFFFF',
-    justifyContent: 'space-around',
-    alignItems: 'center',
-  },
-  tabItem: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 3,
-  },
-  activeTabText: {
-    color: '#2B5B9E',
-    fontSize: 11,
-    fontWeight: '600',
-  },
-  tabText: {
+
+  location: {
     color: '#777777',
+    fontSize: 12,
+    marginTop: 7,
+  },
+
+  price: {
+    color: COLORS.primary,
+    fontSize: 16,
+    fontWeight: 'bold',
+    marginTop: 9,
+  },
+
+  month: {
+    color: '#888888',
     fontSize: 11,
+    fontWeight: 'normal',
+  },
+
+  actions: {
+    flexDirection: 'row',
+    gap: 7,
+    marginTop: 14,
+  },
+
+  editButton: {
+    backgroundColor: '#EAF0F8',
+    padding: 9,
+    borderRadius: 7,
+    flex: 1,
+    alignItems: 'center',
+  },
+
+  editText: {
+    color: COLORS.primary,
+    fontWeight: '600',
+    fontSize: 11,
+  },
+
+  toggleButton: {
+    backgroundColor: '#F0F2F5',
+    padding: 9,
+    borderRadius: 7,
+    flex: 1.5,
+    alignItems: 'center',
+  },
+
+  toggleText: {
+    color: '#555555',
+    fontWeight: '600',
+    fontSize: 10,
+  },
+
+  deleteButton: {
+    backgroundColor: '#FDECEC',
+    padding: 9,
+    borderRadius: 7,
+    flex: 1,
+    alignItems: 'center',
+  },
+
+  deleteText: {
+    color: '#D32F2F',
+    fontWeight: '600',
+    fontSize: 11,
+  },
+
+  empty: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 12,
+    padding: 25,
+    alignItems: 'center',
+    marginTop: 15,
+  },
+
+  emptyTitle: {
+    fontSize: 16,
+    fontWeight: 'bold',
+    color: '#333333',
+  },
+
+  emptyText: {
+    color: '#777777',
+    marginTop: 7,
+    textAlign: 'center',
   },
 });

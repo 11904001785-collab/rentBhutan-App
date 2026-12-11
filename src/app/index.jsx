@@ -4,8 +4,9 @@ import {
   Text,
   StyleSheet,
   TouchableOpacity,
-  SafeAreaView,
+
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 
@@ -84,14 +85,17 @@ const styles = StyleSheet.create({
   },
   content: {
     flex: 1,
+    width: '100%',
+    maxWidth: 520,
+    alignSelf: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 25,
+    paddingHorizontal: 22,
   },
   logoContainer: {
     width: 75,
     height: 75,
     borderRadius: 22,
-    backgroundColor: '#78D672',
+    backgroundColor: '#2B5B9E',
     alignItems: 'center',
     justifyContent: 'center',
     alignSelf: 'center',
@@ -108,7 +112,7 @@ const styles = StyleSheet.create({
     color: '#6B7280',
     textAlign: 'center',
     marginTop: 6,
-    marginBottom: 55,
+    marginBottom: 42,
   },
   question: {
     fontSize: 17,
@@ -120,7 +124,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#F2F3F5',
-    padding: 18,
+    padding: 16,
     borderRadius: 14,
     marginBottom: 15,
   },
