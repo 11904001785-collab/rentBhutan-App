@@ -1,10 +1,11 @@
 
 import React, {
   createContext,
-  useContext,
-  useState,
   useCallback,
+  useContext,
   useEffect,
+  useMemo,
+  useState,
 } from 'react';
 
 import { useDatabase } from '../database/DatabaseContext';
@@ -13,37 +14,74 @@ const NotificationsContext = createContext(null);
 
 const INITIAL_NOTIFICATIONS = [
   {
-    id: '1',
+    id: 'tenant-1',
     title: 'Your viewing request has been submitted.',
     time: '1 hour ago',
-    group: 'Today',
     read: false,
   },
   {
-    id: '2',
+    id: 'tenant-2',
     title: 'Your viewing request has been accepted.',
     time: '15 hours ago',
-    group: 'Yesterday',
     read: false,
   },
   {
-    id: '3',
+    id: 'tenant-3',
     title: 'A new property is available in your preferred location.',
     time: '21 hours ago',
-    group: 'Yesterday',
     read: true,
   },
   {
-    id: '4',
+    id: 'landlord-1',
     title: 'Your property listing has been updated.',
-    time: '30 hours ago',
-    group: 'Yesterday',
-    read: true,
+    time: '1 hour ago',
+    read: false,
+  },
+  {
+    id: 'landlord-2',
+    title: 'A tenant has sent a viewing request.',
+    time: '15 hours ago',
+    read: false,
   },
 ];
 
-function formatDate() {
-  return new Date().toISOString();
+function getDateGroup(dateValue) {
+  if (!dateValue) return 'Today';
+
+  const date = new Date(dateValue);
+  const now = new Date();
+
+  if (Number.isNaN(date.getTime())) return 'Today';
+
+  const sameDay =
+    date.getFullYear() === now.getFullYear() &&
+    date.getMonth() === now.getMonth() &&
+    date.getDate() === now.getDate();
+
+  if (sameDay) return 'Today';
+
+  const yesterday = new Date(now);
+  yesterday.setDate(now.getDate() - 1);
+
+  const isYesterday =
+    date.getFullYear() === yesterday.getFullYear() &&
+    date.getMonth() === yesterday.getMonth() &&
+    date.getDate() === yesterday.getDate();
+
+  return isYesterday ? 'Yesterday' : 'Earlier';
+}
+
+function mapNotification(row) {
+  return {
+    id: String(row.id),
+    title: row.title || '',
+    time: row.time || '',
+    group: getDateGroup(row.created_at),
+    read: Boolean(row.read),
+    metadata: row.metadata_json
+      ? JSON.parse(row.metadata_json)
+      : null,
+  };
 }
 
 export function NotificationsProvider({ children }) {
@@ -54,37 +92,29 @@ export function NotificationsProvider({ children }) {
   const [notificationsLoading, setNotificationsLoading] = useState(true);
   const [notificationsError, setNotificationsError] = useState(null);
 
-  // Load notifications from SQLite.
   const loadNotifications = useCallback(async () => {
-    if (!database) return;
+    if (!databaseReady || !database) return;
 
     try {
+      setNotificationsLoading(true);
+      setNotificationsError(null);
+
       const rows = await database.getAllAsync(
-        `SELECT * FROM notifications ORDER BY created_at DESC`
+        `SELECT * FROM notifications
+         ORDER BY created_at DESC`
       );
 
-      const loadedNotifications = rows.map((row) => ({
-        id: String(row.id),
-        title: row.title,
-        time: row.time || '',
-        group: row.group_name || 'Today',
-        read: Boolean(row.read),
-        metadata: row.metadata_json
-          ? JSON.parse(row.metadata_json)
-          : {},
-      }));
-
-      setNotifications(loadedNotifications);
-      setNotificationsError(null);
+      setNotifications(rows.map(mapNotification));
     } catch (error) {
       console.error('Failed to load notifications:', error);
-      setNotificationsError(error.message);
+      setNotificationsError(error);
+    } finally {
+      setNotificationsLoading(false);
     }
-  }, [database]);
+  }, [database, databaseReady]);
 
-  // Insert sample notifications only when the table is empty.
   const seedNotifications = useCallback(async () => {
-    if (!database) return;
+    if (!databaseReady || !database) return;
 
     const result = await database.getFirstAsync(
       'SELECT COUNT(*) AS total FROM notifications'
@@ -92,182 +122,208 @@ export function NotificationsProvider({ children }) {
 
     if (Number(result?.total || 0) > 0) return;
 
-    const now = Date.now();
+    const now = new Date();
 
-    for (let index = 0; index < INITIAL_NOTIFICATIONS.length; index++) {
-      const item = INITIAL_NOTIFICATIONS[index];
+    for (const notification of INITIAL_NOTIFICATIONS) {
+      const isLandlord = notification.id.startsWith('landlord-');
+      const role = isLandlord ? 'landlord' : 'tenant';
 
       const createdAt = new Date(
-        now - index * 60 * 60 * 1000
+        now.getTime() -
+          (notification.time === '1 hour ago' ? 60 : 15 * 60) *
+            60 *
+            1000
       ).toISOString();
 
       await database.runAsync(
-        `INSERT OR IGNORE INTO notifications (
-          id, title, time, group_name, read,
-          metadata_json, created_at
+        `INSERT INTO notifications (
+          id,
+          title,
+          time,
+          "read",
+          metadata_json,
+          created_at,
+          role
         ) VALUES (?, ?, ?, ?, ?, ?, ?)`,
-        item.id,
-        item.title,
-        item.time,
-        item.group,
-        item.read ? 1 : 0,
-        JSON.stringify({}),
-        createdAt
+        notification.id,
+        notification.title,
+        notification.time,
+        notification.read ? 1 : 0,
+        null,
+        createdAt,
+        role
       );
     }
-  }, [database]);
+  }, [database, databaseReady]);
 
-  // Initialize notification storage.
   useEffect(() => {
+    if (!databaseReady || !database) return;
+
     let active = true;
 
-    async function initializeNotifications() {
-      if (!databaseReady || !database) return;
-
+    async function initialize() {
       try {
-        setNotificationsLoading(true);
-
         await seedNotifications();
-        await loadNotifications();
+
+        if (active) {
+          await loadNotifications();
+        }
       } catch (error) {
         console.error('Notification initialization failed:', error);
 
         if (active) {
-          setNotificationsError(error.message);
-        }
-      } finally {
-        if (active) {
+          setNotificationsError(error);
           setNotificationsLoading(false);
         }
       }
     }
 
-    initializeNotifications();
+    initialize();
 
     return () => {
       active = false;
     };
-  }, [databaseReady, database, seedNotifications, loadNotifications]);
+  }, [database, databaseReady, seedNotifications, loadNotifications]);
 
-  // Select or deselect one notification.
   const toggleSelection = useCallback((id) => {
-    setSelectedIds((previous) =>
-      previous.includes(id)
-        ? previous.filter((item) => item !== id)
-        : [...previous, id]
+    setSelectedIds((current) =>
+      current.includes(id)
+        ? current.filter((item) => item !== id)
+        : [...current, id]
     );
   }, []);
 
-  // Select all notifications or clear the selection.
   const selectAll = useCallback(() => {
-    setSelectedIds((previous) =>
-      previous.length === notifications.length
+    setSelectedIds((current) =>
+      current.length === notifications.length
         ? []
         : notifications.map((item) => item.id)
     );
   }, [notifications]);
 
-  // Delete selected notifications from SQLite.
   const deleteSelected = useCallback(async () => {
     if (!database || selectedIds.length === 0) return;
 
     try {
-      const placeholders = selectedIds.map(() => '?').join(', ');
+      for (const id of selectedIds) {
+        await database.runAsync(
+          'DELETE FROM notifications WHERE id = ?',
+          String(id)
+        );
+      }
 
-      await database.runAsync(
-        `DELETE FROM notifications WHERE id IN (${placeholders})`,
-        ...selectedIds
+      setNotifications((current) =>
+        current.filter((item) => !selectedIds.includes(item.id))
       );
 
       setSelectedIds([]);
-      await loadNotifications();
     } catch (error) {
       console.error('Failed to delete notifications:', error);
-      setNotificationsError(error.message);
+      throw error;
     }
-  }, [database, selectedIds, loadNotifications]);
+  }, [database, selectedIds]);
 
-  // Mark every notification as read.
   const markAllAsRead = useCallback(async () => {
     if (!database) return;
 
-    try {
+    await database.runAsync(
+      'UPDATE notifications SET "read" = 1'
+    );
+
+    setNotifications((current) =>
+      current.map((item) => ({ ...item, read: true }))
+    );
+  }, [database]);
+
+  const markAsRead = useCallback(
+    async (id) => {
+      if (!database) return;
+
       await database.runAsync(
-        'UPDATE notifications SET read = 1'
-      );
-
-      await loadNotifications();
-    } catch (error) {
-      console.error('Failed to mark all notifications as read:', error);
-      setNotificationsError(error.message);
-    }
-  }, [database, loadNotifications]);
-
-  // Mark one notification as read.
-  const markAsRead = useCallback(async (id) => {
-    if (!database) return;
-
-    try {
-      await database.runAsync(
-        'UPDATE notifications SET read = 1 WHERE id = ?',
+        'UPDATE notifications SET "read" = 1 WHERE id = ?',
         String(id)
       );
 
-      await loadNotifications();
-    } catch (error) {
-      console.error('Failed to mark notification as read:', error);
-      setNotificationsError(error.message);
-    }
-  }, [database, loadNotifications]);
+      setNotifications((current) =>
+        current.map((item) =>
+          item.id === String(id)
+            ? { ...item, read: true }
+            : item
+        )
+      );
+    },
+    [database]
+  );
 
-  // Add a new notification.
-  const addNotification = useCallback(async (notification) => {
-    if (!database || !notification?.title) return;
+  const addNotification = useCallback(
+    async (notification) => {
+      if (!databaseReady || !database) {
+        throw new Error('The database is not ready.');
+      }
 
-    try {
       const id = String(
-        notification.id || `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+        notification.id || Date.now().toString()
       );
 
-      const createdAt = formatDate();
+      const createdAt = new Date().toISOString();
 
       await database.runAsync(
         `INSERT INTO notifications (
-          id, title, time, group_name, read,
-          metadata_json, created_at
+          id,
+          title,
+          time,
+          "read",
+          metadata_json,
+          created_at,
+          role
         ) VALUES (?, ?, ?, ?, ?, ?, ?)`,
         id,
-        notification.title,
+        notification.title || '',
         notification.time || 'Just now',
-        notification.group || 'Today',
         notification.read ? 1 : 0,
-        JSON.stringify(notification.metadata || {}),
-        createdAt
+        notification.metadata
+          ? JSON.stringify(notification.metadata)
+          : null,
+        createdAt,
+        notification.role === 'landlord' ? 'landlord' : 'tenant'
       );
 
       await loadNotifications();
-    } catch (error) {
-      console.error('Failed to add notification:', error);
-      setNotificationsError(error.message);
-    }
-  }, [database, loadNotifications]);
+    },
+    [database, databaseReady, loadNotifications]
+  );
+
+  const value = useMemo(
+    () => ({
+      notifications,
+      selectedIds,
+      notificationsLoading,
+      notificationsError,
+      toggleSelection,
+      selectAll,
+      deleteSelected,
+      markAllAsRead,
+      markAsRead,
+      addNotification,
+      refreshNotifications: loadNotifications,
+    }),
+    [
+      notifications,
+      selectedIds,
+      notificationsLoading,
+      notificationsError,
+      toggleSelection,
+      selectAll,
+      deleteSelected,
+      markAllAsRead,
+      markAsRead,
+      addNotification,
+      loadNotifications,
+    ]
+  );
 
   return (
-    <NotificationsContext.Provider
-      value={{
-        notifications,
-        selectedIds,
-        notificationsLoading,
-        notificationsError,
-        toggleSelection,
-        selectAll,
-        deleteSelected,
-        markAllAsRead,
-        markAsRead,
-        addNotification,
-        refreshNotifications: loadNotifications,
-      }}
-    >
+    <NotificationsContext.Provider value={value}>
       {children}
     </NotificationsContext.Provider>
   );

@@ -25,13 +25,15 @@ export default function ProfileScreen() {
   const { profile } = useProfile();
 
   const openMenu = (item) => {
-    if (item === 'Personal Information') {
-      router.push({
-        pathname: '/edit-profile',
-        params: { role },
-      });
-      return;
-    }
+    const routes = {
+      'Personal Information': '/edit-profile',
+      'Change Password': '/reset-password',
+      'Settings': '/settings',
+      'Help & Support': '/help-support',
+      'About App': '/about-app',
+      'Privacy & Policy': '/privacy-policy',
+      'Terms & Conditions': '/terms-conditions',
+    };
 
     if (item === 'Logout') {
       Alert.alert(
@@ -49,10 +51,14 @@ export default function ProfileScreen() {
       return;
     }
 
-    Alert.alert(
-      item,
-      'This feature will be available in a future update.'
-    );
+    const destination = routes[item];
+
+    if (destination) {
+      router.push({
+        pathname: destination,
+        params: { role },
+      });
+    }
   };
 
   const menuItems = [
@@ -68,119 +74,122 @@ export default function ProfileScreen() {
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
       <View style={styles.container}>
-      <ScrollView
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.scrollContent}
-      >
-        <Text style={styles.heading}>My Profile</Text>
+        <ScrollView
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={styles.scrollContent}
+        >
+          <Text style={styles.heading}>My Profile</Text>
 
-        <View style={styles.profileCard}>
-          <View style={styles.avatarContainer}>
-            {profile.avatar ? (
-              <Image
-                source={{ uri: profile.avatar }}
-                style={styles.avatar}
-              />
-            ) : (
-              <View style={styles.avatarPlaceholder}>
-                <Ionicons
-                  name="person"
-                  size={45}
-                  color={COLORS.primary}
+          <View style={styles.profileCard}>
+            <View style={styles.avatarContainer}>
+              {profile.avatar ? (
+                <Image
+                  source={{ uri: profile.avatar }}
+                  style={styles.avatar}
                 />
-              </View>
-            )}
+              ) : (
+                <View style={styles.avatarPlaceholder}>
+                  <Ionicons
+                    name="person"
+                    size={45}
+                    color={COLORS.primary}
+                  />
+                </View>
+              )}
+            </View>
+
+            <Text style={styles.name}>
+              {profile.fullName || 'Your Name'}
+            </Text>
+
+            <Text style={styles.detail}>
+              {profile.email || 'No email added'}
+            </Text>
+
+            <Text style={styles.detail}>
+              {profile.phone || 'No phone number added'}
+            </Text>
+
+            <View style={styles.roleBadge}>
+              <Text style={styles.roleText}>
+                {role === 'landlord' ? 'Landlord' : 'Tenant'}
+              </Text>
+            </View>
+
+            <TouchableOpacity
+              style={styles.editButton}
+              onPress={() =>
+                router.push({
+                  pathname: '/edit-profile',
+                  params: { role },
+                })
+              }
+            >
+              <Ionicons
+                name="create-outline"
+                size={18}
+                color={COLORS.white}
+              />
+              <Text style={styles.editButtonText}>Edit Profile</Text>
+            </TouchableOpacity>
           </View>
 
-          <Text style={styles.name}>
-            {profile.fullName || 'Your Name'}
-          </Text>
+          <Text style={styles.sectionTitle}>Account Settings</Text>
 
-          <Text style={styles.detail}>
-            {profile.email || 'No email added'}
-          </Text>
+          <View style={styles.menuCard}>
+            {menuItems.map((item, index) => (
+              <TouchableOpacity
+                key={item.title}
+                style={[
+                  styles.menuItem,
+                  index === menuItems.length - 1 && styles.lastMenuItem,
+                ]}
+                onPress={() => openMenu(item.title)}
+              >
+                <View style={styles.menuLeft}>
+                  <Ionicons
+                    name={item.icon}
+                    size={21}
+                    color={COLORS.primary}
+                  />
+                  <Text style={styles.menuText}>{item.title}</Text>
+                </View>
 
-          <Text style={styles.detail}>
-            {profile.phone || 'No phone number added'}
-          </Text>
-
-          <View style={styles.roleBadge}>
-            <Text style={styles.roleText}>
-              {role === 'landlord' ? 'Landlord' : 'Tenant'}
-            </Text>
+                <Ionicons
+                  name="chevron-forward"
+                  size={19}
+                  color={COLORS.textSecondary}
+                />
+              </TouchableOpacity>
+            ))}
           </View>
 
           <TouchableOpacity
-            style={styles.editButton}
-            onPress={() =>
-              router.push({
-                pathname: '/edit-profile',
-                params: { role },
-              })
-            }
+            style={styles.logoutButton}
+            onPress={() => openMenu('Logout')}
           >
             <Ionicons
-              name="create-outline"
-              size={18}
-              color={COLORS.white}
+              name="log-out-outline"
+              size={21}
+              color={COLORS.error}
             />
-            <Text style={styles.editButtonText}>Edit Profile</Text>
+            <Text style={styles.logoutText}>Logout</Text>
           </TouchableOpacity>
-        </View>
 
-        <Text style={styles.sectionTitle}>Account Settings</Text>
+          <Text style={styles.version}>RentBhutan · Version 1.0.0</Text>
+        </ScrollView>
 
-        <View style={styles.menuCard}>
-          {menuItems.map((item, index) => (
-            <TouchableOpacity
-              key={item.title}
-              style={[
-                styles.menuItem,
-                index === menuItems.length - 1 && styles.lastMenuItem,
-              ]}
-              onPress={() => openMenu(item.title)}
-            >
-              <View style={styles.menuLeft}>
-                <Ionicons
-                  name={item.icon}
-                  size={21}
-                  color={COLORS.primary}
-                />
-                <Text style={styles.menuText}>{item.title}</Text>
-              </View>
-
-              <Ionicons
-                name="chevron-forward"
-                size={19}
-                color={COLORS.textSecondary}
-              />
-            </TouchableOpacity>
-          ))}
-        </View>
-
-        <TouchableOpacity
-          style={styles.logoutButton}
-          onPress={() => openMenu('Logout')}
-        >
-          <Ionicons
-            name="log-out-outline"
-            size={21}
-            color={COLORS.error}
-          />
-          <Text style={styles.logoutText}>Logout</Text>
-        </TouchableOpacity>
-
-        <Text style={styles.version}>RentBhutan · Version 1.0.0</Text>
-      </ScrollView>
-
-      <BottomNavigation role={role} active="profile" />
-    </View>
+        <BottomNavigation role={role} active="profile" />
+      </View>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  safeArea: { flex: 1, backgroundColor: '#F7F8FA' },
+  safeArea: {
+    flex: 1,
+    backgroundColor: '#F7F8FA',
+  },
   container: {
     flex: 1,
     backgroundColor: COLORS.background,

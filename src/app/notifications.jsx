@@ -28,7 +28,7 @@ export default function NotificationsScreen() {
     deleteSelected,
     markAllAsRead,
     markAsRead,
-  } = useNotifications();
+  } = useNotifications(role);
 
   const allSelected =
     notifications.length > 0 &&
@@ -105,100 +105,107 @@ export default function NotificationsScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
+    <SafeAreaView
+      style={styles.safeArea}
+      edges={['top', 'left', 'right']}
+    >
       <View style={styles.screen}>
-      <View style={styles.header}>
-        <TouchableOpacity
-          onPress={() => router.back()}
-          style={styles.backButton}
-        >
-          <Ionicons name="arrow-back" size={24} color={COLORS.primary} />
-        </TouchableOpacity>
+        <View style={styles.header}>
+          <TouchableOpacity
+            onPress={() => router.back()}
+            style={styles.backButton}
+          >
+            <Ionicons
+              name="arrow-back"
+              size={24}
+              color={COLORS.primary}
+            />
+          </TouchableOpacity>
 
-        <Ionicons
-          name="notifications-outline"
-          size={25}
-          color={COLORS.primary}
+          <Ionicons
+            name="notifications-outline"
+            size={25}
+            color={COLORS.primary}
+          />
+
+          <Text style={styles.heading}>Notification</Text>
+        </View>
+
+        <View style={styles.actions}>
+          <TouchableOpacity
+            style={styles.actionButton}
+            onPress={selectAll}
+            disabled={notifications.length === 0}
+          >
+            <Ionicons
+              name={allSelected ? 'checkbox' : 'checkmark-circle'}
+              size={22}
+              color="#269B58"
+            />
+            <Text style={styles.selectText}>
+              {allSelected ? 'Deselect All' : 'Select All'}
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.actionButton}
+            onPress={deleteSelected}
+            disabled={selectedIds.length === 0}
+          >
+            <Ionicons
+              name="trash-outline"
+              size={22}
+              color={selectedIds.length ? '#C62828' : '#AAAAAA'}
+            />
+            <Text
+              style={[
+                styles.deleteText,
+                selectedIds.length === 0 && styles.disabledText,
+              ]}
+            >
+              Delete
+            </Text>
+          </TouchableOpacity>
+        </View>
+
+        <FlatList
+          data={[{ id: 'sections' }]}
+          keyExtractor={(item) => item.id}
+          renderItem={() => (
+            <View style={styles.listContent}>
+              {renderSection('Today', today)}
+              {renderSection('Yesterday', yesterday)}
+            </View>
+          )}
+          showsVerticalScrollIndicator={false}
+          ListEmptyComponent={null}
+          ListHeaderComponent={
+            notifications.length === 0 ? (
+              <View style={styles.empty}>
+                <Ionicons
+                  name="notifications-off-outline"
+                  size={48}
+                  color="#A0A8B3"
+                />
+                <Text style={styles.emptyTitle}>No notifications</Text>
+                <Text style={styles.emptyText}>
+                  You are all caught up.
+                </Text>
+              </View>
+            ) : null
+          }
         />
 
-        <Text style={styles.heading}>Notification</Text>
-      </View>
-
-      <View style={styles.actions}>
         <TouchableOpacity
-          style={styles.actionButton}
-          onPress={selectAll}
-          disabled={notifications.length === 0}
+          style={styles.markReadButton}
+          onPress={markAllAsRead}
+          disabled={notifications.every((item) => item.read)}
         >
-          <Ionicons
-            name={allSelected ? 'checkbox' : 'checkmark-circle'}
-            size={22}
-            color="#269B58"
-          />
-          <Text style={styles.selectText}>
-            {allSelected ? 'Deselect All' : 'Select All'}
-          </Text>
+          <Text style={styles.markReadText}>Mark all as read</Text>
         </TouchableOpacity>
 
-        <TouchableOpacity
-          style={styles.actionButton}
-          onPress={deleteSelected}
-          disabled={selectedIds.length === 0}
-        >
-          <Ionicons
-            name="trash-outline"
-            size={22}
-            color={selectedIds.length ? '#C62828' : '#AAAAAA'}
-          />
-          <Text
-            style={[
-              styles.deleteText,
-              selectedIds.length === 0 && styles.disabledText,
-            ]}
-          >
-            Delete
-          </Text>
-        </TouchableOpacity>
+        <BottomNavigation role={role} active="chat" />
       </View>
-
-      <FlatList
-        data={[{ id: 'sections' }]}
-        keyExtractor={(item) => item.id}
-        renderItem={() => (
-          <View style={styles.listContent}>
-            {renderSection('Today', today)}
-            {renderSection('Yesterday', yesterday)}
-          </View>
-        )}
-        showsVerticalScrollIndicator={false}
-        ListEmptyComponent={null}
-        ListHeaderComponent={
-          notifications.length === 0 ? (
-            <View style={styles.empty}>
-              <Ionicons
-                name="notifications-off-outline"
-                size={48}
-                color="#A0A8B3"
-              />
-              <Text style={styles.emptyTitle}>No notifications</Text>
-              <Text style={styles.emptyText}>
-                You are all caught up.
-              </Text>
-            </View>
-          ) : null
-        }
-      />
-
-      <TouchableOpacity
-        style={styles.markReadButton}
-        onPress={markAllAsRead}
-        disabled={notifications.every((item) => item.read)}
-      >
-        <Text style={styles.markReadText}>Mark all as read</Text>
-      </TouchableOpacity>
-
-      <BottomNavigation role={role} active="chat" />
-    </View>
     </SafeAreaView>
   );
 }

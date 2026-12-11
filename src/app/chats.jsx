@@ -16,83 +16,136 @@ import { useChats } from '../context/ChatContext';
 import { COLORS } from '../constants/colors';
 import BottomNavigation from '../components/BottomNavigation';
 
+const FILTERS = ['All', 'Unread', 'Groups'];
+
 export default function ChatsScreen() {
   const router = useRouter();
   const params = useLocalSearchParams();
 
   const role = params.role === 'landlord' ? 'landlord' : 'tenant';
 
-  const { chats } = useChats();
+  const { chats = [], chatsLoading } = useChats();
 
   const [search, setSearch] = useState('');
-  const [filter, setFilter] = useState('All');
+  const [activeFilter, setActiveFilter] = useState('All');
+
+  const getUnreadCount = (chat) => {
+    const unreadValue =
+      role === 'landlord'
+        ? chat.unreadForLandlord ?? chat.unread_for_landlord
+        : chat.unreadForTenant ?? chat.unread_for_tenant;
+
+    if (unreadValue !== undefined && unreadValue !== null) {
+      return Number(unreadValue) || 0;
+    }
+
+    return chat.unread ? 1 : 0;
+  };
 
   const filteredChats = useMemo(() => {
-    return chats.filter((chat) => {
-      const matchesSearch = (chat.name || '')
-        .toLowerCase()
-        .includes(search.toLowerCase());
+    let result = [...chats];
 
-      const isUnread = Boolean(chat.unreadFor?.[role]);
+    if (activeFilter === 'Unread') {
+      result = result.filter((chat) => getUnreadCount(chat) > 0);
+    }
 
-      const matchesFilter =
-        filter === 'All' ||
-        (filter === 'Unread' && isUnread) ||
-        (filter === 'Groups' && chat.group);
+    if (activeFilter === 'Groups') {
+      result = result.filter((chat) => chat.group === true);
+    }
 
-      return matchesSearch && matchesFilter;
+    const searchText = search.trim().toLowerCase();
+
+    if (searchText) {
+      result = result.filter((chat) => {
+        const name = String(chat.name || '').toLowerCase();
+        const lastMessage = String(
+          chat.lastMessage || chat.last_message || ''
+        ).toLowerCase();
+        const property = String(chat.property || '').toLowerCase();
+
+        return (
+          name.includes(searchText) ||
+          lastMessage.includes(searchText) ||
+          property.includes(searchText)
+        );
+      });
+    }
+
+    return result.sort((a, b) => {
+      const dateA = new Date(a.updatedAt || a.updated_at || 0).getTime();
+      const dateB = new Date(b.updatedAt || b.updated_at || 0).getTime();
+
+      return dateB - dateA;
     });
-  }, [chats, search, filter, role]);
+  }, [chats, activeFilter, search, role]);
+
+  const openChat = (chat) => {
+    router.push({
+      pathname: '/chat-room',
+      params: {
+        id: String(chat.id),
+        role,
+      },
+    });
+  };
+
+  const openNotifications = () => {
+    router.push({
+      pathname: '/notifications',
+      params: { role },
+    });
+  };
 
   const renderChat = ({ item }) => {
-    const isUnread = Boolean(item.unreadFor?.[role]);
+    const unreadCount = getUnreadCount(item);
+    const unread = unreadCount > 0;
 
-    const latestMessage =
-      item.messages?.length > 0
-        ? item.messages[item.messages.length - 1]
-        : null;
+    const name = item.name || 'Unknown contact';
+    const lastMessage =
+      item.lastMessage || item.last_message || 'No messages yet';
 
-    const preview = latestMessage?.text || item.lastMessage || 'Start a conversation';
+    const avatar =
+      item.avatar || name.trim().charAt(0).toUpperCase() || '?';
 
     return (
       <TouchableOpacity
         style={styles.chatItem}
         activeOpacity={0.7}
-        onPress={() =>
-          router.push({
-            pathname: '/chat-room',
-            params: {
-              id: item.id,
-              role,
-            },
-          })
-        }
+        onPress={() => openChat(item)}
       >
         <View style={styles.avatar}>
-          <Text style={styles.avatarText}>{item.avatar || '?'}</Text>
+          <Text style={styles.avatarText}>{avatar}</Text>
         </View>
 
-        <View style={styles.chatInfo}>
-          <View style={styles.nameRow}>
-            <Text style={styles.name}>{item.name}</Text>
-            <Text style={styles.time}>{item.time || ''}</Text>
-          </View>
-
-          <View style={styles.messageRow}>
+        <View style={styles.chatDetails}>
+          <View style={styles.chatTopRow}>
             <Text
-              style={[
-                styles.lastMessage,
-                isUnread && styles.unreadMessage,
-              ]}
+              style={[styles.chatName, unread && styles.unreadText]}
               numberOfLines={1}
             >
-              {preview}
+              {name}
             </Text>
 
-            {isUnread && <View style={styles.unreadDot} />}
+            <Text style={[styles.chatTime, unread && styles.unreadTime]}>
+              {item.time || ''}
+            </Text>
           </View>
 
-          {item.group && (
+          <View style={styles.chatBottomRow}>
+            <Text style={styles.lastMessage} numberOfLines={1}>
+              {lastMessage}
+            </Text>
+
+            {unread && (
+              <View style={styles.unreadBadge}>
+                <Text style={styles.unreadBadgeText}>
+                  {unreadCount > 99 ? '99+' : unreadCount}
+                </Text>
+              </View>
+            )}
+          </View>
+
+          {item.group === true && (
             <Text style={styles.groupLabel}>Group conversation</Text>
           )}
         </View>
@@ -101,164 +154,186 @@ export default function ChatsScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
+    <SafeAreaView style={styles.safeArea} edges={['top', 'right', 'left']}>
       <View style={styles.screen}>
-      <View style={styles.header}>
-        <Text style={styles.heading}>Chats</Text>
+        <View style={styles.header}>
+          <Text style={styles.headerTitle}>Chats</Text>
 
-        <TouchableOpacity
-          style={styles.headerButton}
-          onPress={() =>
-              router.push({
-                pathname: '/notifications',
-                params: { role },
-              })
-            }
-        >
-          <Ionicons
-            name="notifications-outline"
-            size={24}
-            color={COLORS.primary}
-          />
-        </TouchableOpacity>
-      </View>
-
-      <View style={styles.searchBox}>
-        <Ionicons name="search-outline" size={21} color="#777777" />
-
-        <TextInput
-          style={styles.searchInput}
-          placeholder="Search conversations"
-          placeholderTextColor="#999999"
-          value={search}
-          onChangeText={setSearch}
-        />
-
-        {search.length > 0 && (
-          <TouchableOpacity onPress={() => setSearch('')}>
-            <Ionicons name="close-circle" size={20} color="#999999" />
-          </TouchableOpacity>
-        )}
-      </View>
-
-      <View style={styles.filters}>
-        {['All', 'Unread', 'Groups'].map((item) => (
           <TouchableOpacity
-            key={item}
-            style={[
-              styles.filterButton,
-              filter === item && styles.activeFilter,
-            ]}
-            onPress={() => setFilter(item)}
+            style={styles.notificationButton}
+            onPress={openNotifications}
+            activeOpacity={0.7}
+            accessibilityRole="button"
+            accessibilityLabel="Open notifications"
           >
-            <Text
-              style={[
-                styles.filterText,
-                filter === item && styles.activeFilterText,
-              ]}
-            >
-              {item}
-            </Text>
-          </TouchableOpacity>
-        ))}
-      </View>
-
-      <FlatList
-        data={filteredChats}
-        keyExtractor={(item) => item.id}
-        renderItem={renderChat}
-        contentContainerStyle={styles.listContent}
-        showsVerticalScrollIndicator={false}
-        ListEmptyComponent={
-          <View style={styles.empty}>
             <Ionicons
-              name="chatbubbles-outline"
-              size={45}
-              color="#A0A8B3"
+              name="notifications-outline"
+              size={25}
+              color={COLORS.primary}
             />
-            <Text style={styles.emptyTitle}>No conversations found</Text>
-            <Text style={styles.emptyText}>
-              Try another search or filter.
-            </Text>
-          </View>
-        }
-      />
+          </TouchableOpacity>
+        </View>
+
+        <View style={styles.searchContainer}>
+          <Ionicons
+            name="search-outline"
+            size={21}
+            color={COLORS.textSecondary}
+          />
+
+          <TextInput
+            style={styles.searchInput}
+            placeholder="Search conversations..."
+            placeholderTextColor="#999999"
+            value={search}
+            onChangeText={setSearch}
+            returnKeyType="search"
+          />
+
+          {search.length > 0 && (
+            <TouchableOpacity onPress={() => setSearch('')}>
+              <Ionicons
+                name="close-circle"
+                size={20}
+                color="#999999"
+              />
+            </TouchableOpacity>
+          )}
+        </View>
+
+        <View style={styles.filterContainer}>
+          {FILTERS.map((filter) => {
+            const selected = activeFilter === filter;
+
+            return (
+              <TouchableOpacity
+                key={filter}
+                style={[
+                  styles.filterButton,
+                  selected && styles.selectedFilter,
+                ]}
+                onPress={() => setActiveFilter(filter)}
+                activeOpacity={0.8}
+              >
+                <Text
+                  style={[
+                    styles.filterText,
+                    selected && styles.selectedFilterText,
+                  ]}
+                >
+                  {filter}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+
+        <FlatList
+          data={filteredChats}
+          keyExtractor={(item) => String(item.id)}
+          renderItem={renderChat}
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={styles.listContent}
+          keyboardShouldPersistTaps="handled"
+          ListEmptyComponent={
+            <View style={styles.emptyContainer}>
+              <Ionicons
+                name="chatbubbles-outline"
+                size={55}
+                color="#B5C2D2"
+              />
+
+              <Text style={styles.emptyTitle}>
+                {chatsLoading
+                  ? 'Loading conversations...'
+                  : 'No conversations found'}
+              </Text>
+
+              {!chatsLoading && (
+                <Text style={styles.emptySubtitle}>
+                  Your conversations will appear here.
+                </Text>
+              )}
+            </View>
+          }
+        />
+      </View>
 
       <BottomNavigation role={role} active="chat" />
-    </View>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  safeArea: { flex: 1, backgroundColor: '#F7F8FA' },
+  safeArea: {
+    flex: 1,
+    backgroundColor: '#FFFFFF',
+  },
   screen: {
     flex: 1,
     backgroundColor: '#FFFFFF',
   },
   header: {
-    paddingHorizontal: 17,
-    paddingTop: 18,
-    paddingBottom: 15,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    paddingHorizontal: 20,
+    paddingVertical: 16,
   },
-  heading: {
-    fontSize: 24,
-    lineHeight: 30,
+  headerTitle: {
+    fontSize: 25,
     fontWeight: 'bold',
     color: COLORS.primary,
   },
-  headerButton: {
+  notificationButton: {
     width: 42,
     height: 42,
-    borderRadius: 21,
-    backgroundColor: '#EEF3FA',
-    justifyContent: 'center',
     alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 22,
   },
-  searchBox: {
-    marginHorizontal: 17,
-    height: 48,
-    borderRadius: 25,
-    backgroundColor: '#F0F1F3',
+  searchContainer: {
     flexDirection: 'row',
     alignItems: 'center',
+    backgroundColor: '#F2F3F5',
+    borderRadius: 25,
+    marginHorizontal: 18,
     paddingHorizontal: 16,
+    height: 48,
     gap: 10,
   },
   searchInput: {
     flex: 1,
     fontSize: 15,
-    color: '#222222',
+    color: COLORS.text,
   },
-  filters: {
+  filterContainer: {
     flexDirection: 'row',
-    paddingHorizontal: 17,
+    paddingHorizontal: 18,
     gap: 10,
-    marginTop: 18,
-    marginBottom: 8,
+    marginTop: 20,
+    marginBottom: 10,
   },
   filterButton: {
-    paddingHorizontal: 17,
+    paddingHorizontal: 22,
     paddingVertical: 9,
     borderRadius: 22,
-    backgroundColor: '#F0F1F3',
+    backgroundColor: '#F2F3F5',
   },
-  activeFilter: {
+  selectedFilter: {
     backgroundColor: COLORS.primary,
   },
   filterText: {
-    color: '#555555',
     fontSize: 14,
+    color: '#555555',
     fontWeight: '500',
   },
-  activeFilterText: {
+  selectedFilterText: {
     color: '#FFFFFF',
+    fontWeight: '600',
   },
   listContent: {
-    paddingHorizontal: 17,
+    paddingHorizontal: 18,
     paddingBottom: 15,
     flexGrow: 1,
   },
@@ -275,72 +350,89 @@ const styles = StyleSheet.create({
     height: 53,
     borderRadius: 27,
     backgroundColor: '#E5EDF8',
-    justifyContent: 'center',
-    alignItems: 'center',
     borderWidth: 1,
     borderColor: COLORS.secondary,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   avatarText: {
-    fontSize: 20,
+    fontSize: 21,
     fontWeight: 'bold',
     color: COLORS.primary,
   },
-  chatInfo: {
+  chatDetails: {
     flex: 1,
   },
-  nameRow: {
+  chatTopRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 8,
   },
-  name: {
+  chatName: {
+    flex: 1,
     fontSize: 16,
     fontWeight: '600',
-    color: '#222222',
+    color: COLORS.text,
   },
-  time: {
+  unreadText: {
+    fontWeight: 'bold',
+  },
+  chatTime: {
     fontSize: 12,
     color: '#888888',
   },
-  messageRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginTop: 5,
-  },
-  lastMessage: {
-    color: '#777777',
-    fontSize: 14,
-    flex: 1,
-  },
-  unreadMessage: {
-    color: '#222222',
+  unreadTime: {
+    color: COLORS.primary,
     fontWeight: '600',
   },
-  unreadDot: {
-    width: 9,
-    height: 9,
-    borderRadius: 5,
+  chatBottomRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginTop: 5,
+    gap: 8,
+  },
+  lastMessage: {
+    flex: 1,
+    fontSize: 14,
+    color: COLORS.textSecondary,
+  },
+  unreadBadge: {
+    minWidth: 20,
+    height: 20,
+    borderRadius: 10,
     backgroundColor: COLORS.primary,
-    marginLeft: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 5,
+  },
+  unreadBadgeText: {
+    color: '#FFFFFF',
+    fontSize: 10,
+    fontWeight: 'bold',
   },
   groupLabel: {
-    color: COLORS.secondary,
     fontSize: 11,
+    color: COLORS.secondary,
     marginTop: 4,
   },
-  empty: {
+  emptyContainer: {
+    flex: 1,
     alignItems: 'center',
-    marginTop: 70,
+    justifyContent: 'center',
+    paddingHorizontal: 25,
   },
   emptyTitle: {
     fontSize: 16,
     fontWeight: '600',
-    marginTop: 12,
-    color: '#333333',
+    color: COLORS.text,
+    marginTop: 15,
   },
-  emptyText: {
-    color: '#888888',
-    marginTop: 5,
+  emptySubtitle: {
+    fontSize: 13,
+    color: COLORS.textSecondary,
+    marginTop: 6,
+    textAlign: 'center',
   },
 });
