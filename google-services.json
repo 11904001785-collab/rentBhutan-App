@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "420414872345",
+    "project_id": "rentbhutan-e0df3",
+    "storage_bucket": "rentbhutan-e0df3.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:420414872345:android:2a5815b8916abaeb62c388",
+        "android_client_info": {
+          "package_name": "com.anonymous.RentBhutan"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAAXPYoQ-uaLiQtHflKDYI6navEWwhYYoQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

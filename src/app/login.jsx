@@ -1,3 +1,7 @@
+<<<<<<< HEAD
+=======
+
+>>>>>>> origin/local-rentbhutan
 import React, { useState } from 'react';
 import {
   View,
@@ -6,20 +10,39 @@ import {
   Text,
   StyleSheet,
   TouchableOpacity,
+<<<<<<< HEAD
 
   ScrollView,
   Alert,
   Image,
+=======
+  ScrollView,
+  Alert,
+  Image,
+  ActivityIndicator,
+>>>>>>> origin/local-rentbhutan
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+<<<<<<< HEAD
 import CustomInput from '../components/CustomInput';
+=======
+import {
+  signInWithEmailAndPassword,
+  signOut,
+} from 'firebase/auth';
+import { doc, getDoc } from 'firebase/firestore';
+
+import CustomInput from '../components/CustomInput';
+import { auth, db } from '../services/firebase';
+>>>>>>> origin/local-rentbhutan
 
 export default function Login() {
   const router = useRouter();
   const params = useLocalSearchParams();
 
+<<<<<<< HEAD
   const role = Array.isArray(params.role)
     ? params.role[0]
     : params.role || 'Tenant';
@@ -37,6 +60,108 @@ export default function Login() {
       router.replace('/landlord-home');
     } else {
       router.replace('/tenant-home');
+=======
+  const roleParam = Array.isArray(params.role)
+    ? params.role[0]
+    : params.role || 'Tenant';
+
+  const selectedRole =
+    roleParam.toLowerCase() === 'landlord' ? 'landlord' : 'tenant';
+
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [loading, setLoading] = useState(false);
+
+  const handleLogin = async () => {
+    const cleanEmail = email.trim().toLowerCase();
+
+    if (!cleanEmail || !password) {
+      Alert.alert(
+        'Missing Information',
+        'Please enter your email and password.'
+      );
+      return;
+    }
+
+    try {
+      setLoading(true);
+
+      // Authenticate with Firebase using email and password.
+      // Email verification is not required.
+      const userCredential = await signInWithEmailAndPassword(
+        auth,
+        cleanEmail,
+        password
+      );
+
+      const user = userCredential.user;
+
+      // Retrieve the user's saved profile and role from Firestore.
+      const userDocument = await getDoc(doc(db, 'users', user.uid));
+
+      if (!userDocument.exists()) {
+        await signOut(auth);
+
+        Alert.alert(
+          'Profile Not Found',
+          'Your account exists, but your RentBhutan profile could not be found. Please contact support.'
+        );
+        return;
+      }
+
+      const userData = userDocument.data();
+      const accountRole = String(userData.role || '').toLowerCase();
+
+      if (accountRole !== 'tenant' && accountRole !== 'landlord') {
+        await signOut(auth);
+
+        Alert.alert(
+          'Invalid Account',
+          'Your account has an invalid user role. Please contact support.'
+        );
+        return;
+      }
+
+      // Navigate according to the role stored in Firestore.
+      if (accountRole === 'landlord') {
+        router.replace('/landlord-home');
+      } else {
+        router.replace('/tenant-home');
+      }
+    } catch (error) {
+      console.error('Login error:', error);
+
+      let message = 'Unable to log in. Please try again.';
+
+      switch (error.code) {
+        case 'auth/invalid-email':
+          message = 'Please enter a valid email address.';
+          break;
+        case 'auth/invalid-credential':
+        case 'auth/user-not-found':
+        case 'auth/wrong-password':
+          message = 'Incorrect email or password.';
+          break;
+        case 'auth/user-disabled':
+          message = 'This account has been disabled.';
+          break;
+        case 'auth/too-many-requests':
+          message = 'Too many attempts. Please try again later.';
+          break;
+        case 'auth/network-request-failed':
+          message = 'Network error. Check your internet connection.';
+          break;
+        case 'permission-denied':
+        case 'firestore/permission-denied':
+          message =
+            'Firestore access was denied. Please check your database security rules.';
+          break;
+      }
+
+      Alert.alert('Login Failed', message);
+    } finally {
+      setLoading(false);
+>>>>>>> origin/local-rentbhutan
     }
   };
 
@@ -46,6 +171,7 @@ export default function Login() {
         style={{ flex: 1 }}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
+<<<<<<< HEAD
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         <TouchableOpacity
           style={styles.backButton}
@@ -153,6 +279,140 @@ export default function Login() {
         </TouchableOpacity>
       </ScrollView>
           </KeyboardAvoidingView>
+=======
+        <ScrollView
+          contentContainerStyle={styles.content}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
+          <TouchableOpacity
+            style={styles.backButton}
+            onPress={() => router.back()}
+            disabled={loading}
+          >
+            <Ionicons name="arrow-back" size={23} color="#1A1A1A" />
+          </TouchableOpacity>
+
+          <View style={styles.logoContainer}>
+            <Ionicons name="home" size={35} color="#FFFFFF" />
+          </View>
+
+          <Text style={styles.title}>Welcome Back</Text>
+          <Text style={styles.subtitle}>
+            Login to your RentBhutan account
+          </Text>
+
+          <View style={styles.roleBadge}>
+            <Text style={styles.roleText}>
+              {selectedRole === 'landlord' ? 'Landlord' : 'Tenant'} Account
+            </Text>
+          </View>
+
+          <CustomInput
+            label="Email Address"
+            value={email}
+            onChangeText={setEmail}
+            placeholder="Enter your email"
+            keyboardType="email-address"
+          />
+
+          <CustomInput
+            label="Password"
+            value={password}
+            onChangeText={setPassword}
+            placeholder="Enter your password"
+            secureTextEntry
+          />
+
+          <TouchableOpacity
+            style={styles.forgotButton}
+            onPress={() =>
+              router.push({
+                pathname: '/forgot_password',
+                params: {
+                  role: selectedRole === 'landlord' ? 'Landlord' : 'Tenant',
+                },
+              })
+            }
+            disabled={loading}
+          >
+            <Text style={styles.forgotText}>Forgot Password?</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[styles.loginButton, loading && styles.disabledButton]}
+            onPress={handleLogin}
+            disabled={loading}
+          >
+            {loading ? (
+              <ActivityIndicator color="#FFFFFF" />
+            ) : (
+              <Text style={styles.loginButtonText}>Login</Text>
+            )}
+          </TouchableOpacity>
+
+          <View style={styles.registerRow}>
+            <Text style={styles.normalText}>
+              Don't have an account?{' '}
+            </Text>
+
+            <TouchableOpacity
+              onPress={() =>
+                router.push({
+                  pathname: '/register',
+                  params: {
+                    role: selectedRole === 'landlord' ? 'Landlord' : 'Tenant',
+                  },
+                })
+              }
+              disabled={loading}
+            >
+              <Text style={styles.linkText}>Register</Text>
+            </TouchableOpacity>
+          </View>
+
+          <View style={styles.dividerContainer}>
+            <View style={styles.divider} />
+            <Text style={styles.orText}>OR</Text>
+            <View style={styles.divider} />
+          </View>
+
+          <TouchableOpacity
+            style={styles.socialButton}
+            onPress={() =>
+              Alert.alert(
+                'Google Login',
+                'Google authentication will be integrated in a later step.'
+              )
+            }
+            disabled={loading}
+          >
+            <Image
+              source={{
+                uri: 'https://www.google.com/images/branding/googleg/1x/googleg_standard_color_128dp.png',
+              }}
+              style={styles.googleLogo}
+              resizeMode="contain"
+            />
+            <Text style={styles.socialText}>Continue with Google</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.socialButton}
+            onPress={() =>
+              Alert.alert(
+                'Facebook Login',
+                'Facebook authentication will be integrated in a later step.'
+              )
+            }
+            disabled={loading}
+          >
+            <Ionicons name="logo-facebook" size={21} color="#1877F2" />
+            <Text style={styles.socialText}>Continue with Facebook</Text>
+          </TouchableOpacity>
+        </ScrollView>
+      </KeyboardAvoidingView>
+>>>>>>> origin/local-rentbhutan
     </SafeAreaView>
   );
 }
@@ -227,6 +487,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+<<<<<<< HEAD
+=======
+  disabledButton: {
+    opacity: 0.65,
+  },
+>>>>>>> origin/local-rentbhutan
   loginButtonText: {
     color: '#FFFFFF',
     fontSize: 16,
@@ -281,4 +547,8 @@ const styles = StyleSheet.create({
     color: '#333333',
     fontWeight: '500',
   },
+<<<<<<< HEAD
 });
+=======
+});
+>>>>>>> origin/local-rentbhutan
