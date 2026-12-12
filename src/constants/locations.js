@@ -1,0 +1,36 @@
+
+export const DZONGKHAGS = [
+  'Bumthang',
+  'Chhukha',
+  'Dagana',
+  'Gasa',
+  'Haa',
+  'Lhuentse',
+  'Mongar',
+  'Paro',
+  'Pema Gatshel',
+  'Punakha',
+  'Samdrup Jongkhar',
+  'Samtse',
+  'Sarpang',
+  'Thimphu',
+  'Trashigang',
+  'Trashiyangtse',
+  'Trongsa',
+  'Tsirang',
+  'Wangdue Phodrang',
+  'Zhemgang',
+];
+
+export const THIMPHU_AREAS = [
+  'Thimphu City',
+  'Semtokha',
+  'Hejo',
+  'Babesa',
+  'Changjiji',
+  'Olakha',
+  'Changzamtog',
+  'Motithang',
+  'Kawajangsa',
+  'Taba',
+];
