@@ -1,7 +1,4 @@
-<<<<<<< HEAD
-=======
 
->>>>>>> origin/local-rentbhutan
 import React, { useState } from 'react';
 import {
   View,
@@ -10,24 +7,14 @@ import {
   Text,
   StyleSheet,
   TouchableOpacity,
-<<<<<<< HEAD
-
-  ScrollView,
-  Alert,
-  Image,
-=======
   ScrollView,
   Alert,
   Image,
   ActivityIndicator,
->>>>>>> origin/local-rentbhutan
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-<<<<<<< HEAD
-import CustomInput from '../components/CustomInput';
-=======
 import {
   signInWithEmailAndPassword,
   signOut,
@@ -36,31 +23,11 @@ import { doc, getDoc } from 'firebase/firestore';
 
 import CustomInput from '../components/CustomInput';
 import { auth, db } from '../services/firebase';
->>>>>>> origin/local-rentbhutan
 
 export default function Login() {
   const router = useRouter();
   const params = useLocalSearchParams();
 
-<<<<<<< HEAD
-  const role = Array.isArray(params.role)
-    ? params.role[0]
-    : params.role || 'Tenant';
-
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-
-  const handleLogin = () => {
-    if (!email.trim() || !password.trim()) {
-      Alert.alert('Missing Information', 'Please enter your email and password.');
-      return;
-    }
-
-    if (role === 'Landlord') {
-      router.replace('/landlord-home');
-    } else {
-      router.replace('/tenant-home');
-=======
   const roleParam = Array.isArray(params.role)
     ? params.role[0]
     : params.role || 'Tenant';
@@ -161,7 +128,6 @@ export default function Login() {
       Alert.alert('Login Failed', message);
     } finally {
       setLoading(false);
->>>>>>> origin/local-rentbhutan
     }
   };
 
@@ -171,115 +137,6 @@ export default function Login() {
         style={{ flex: 1 }}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
-<<<<<<< HEAD
-        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-        <TouchableOpacity
-          style={styles.backButton}
-          onPress={() => router.back()}
-        >
-          <Ionicons name="arrow-back" size={23} color="#1A1A1A" />
-        </TouchableOpacity>
-
-        <View style={styles.logoContainer}>
-          <Ionicons name="home" size={35} color="#FFFFFF" />
-        </View>
-
-        <Text style={styles.title}>Welcome Back</Text>
-        <Text style={styles.subtitle}>
-          Login to your RentBhutan account
-        </Text>
-
-        <View style={styles.roleBadge}>
-          <Text style={styles.roleText}>{role} Account</Text>
-        </View>
-
-        <CustomInput
-          label="Email Address"
-          value={email}
-          onChangeText={setEmail}
-          placeholder="Enter your email"
-          keyboardType="email-address"
-        />
-
-        <CustomInput
-          label="Password"
-          value={password}
-          onChangeText={setPassword}
-          placeholder="Enter your password"
-          secureTextEntry
-        />
-
-        <TouchableOpacity
-          style={styles.forgotButton}
-          onPress={() =>
-            router.push({
-              pathname: '/forgot_password',
-              params: { role },
-            })
-          }
-        >
-          <Text style={styles.forgotText}>Forgot Password?</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity style={styles.loginButton} onPress={handleLogin}>
-          <Text style={styles.loginButtonText}>Login</Text>
-        </TouchableOpacity>
-
-        <View style={styles.registerRow}>
-          <Text style={styles.normalText}>Don't have an account? </Text>
-
-          <TouchableOpacity
-            onPress={() =>
-              router.push({
-                pathname: '/register',
-                params: { role },
-              })
-            }
-          >
-            <Text style={styles.linkText}>Register</Text>
-          </TouchableOpacity>
-        </View>
-
-        <View style={styles.dividerContainer}>
-          <View style={styles.divider} />
-          <Text style={styles.orText}>OR</Text>
-          <View style={styles.divider} />
-        </View>
-
-        <TouchableOpacity
-          style={styles.socialButton}
-          onPress={() =>
-            Alert.alert(
-              'Google Login',
-              'Google authentication will be connected when we configure the backend.'
-            )
-          }
-        >
-          <Image
-            source={{
-                  uri: 'https://www.google.com/images/branding/googleg/1x/googleg_standard_color_128dp.png',
-                }}
-            style={styles.googleLogo}
-            resizeMode="contain"
-          />
-          <Text style={styles.socialText}>Continue with Google</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={styles.socialButton}
-          onPress={() =>
-            Alert.alert(
-              'Facebook Login',
-              'Facebook authentication will be integrated later.'
-            )
-          }
-        >
-          <Ionicons name="logo-facebook" size={21} color="#1877F2" />
-          <Text style={styles.socialText}>Continue with Facebook</Text>
-        </TouchableOpacity>
-      </ScrollView>
-          </KeyboardAvoidingView>
-=======
         <ScrollView
           contentContainerStyle={styles.content}
           keyboardShouldPersistTaps="handled"
@@ -412,7 +269,6 @@ export default function Login() {
           </TouchableOpacity>
         </ScrollView>
       </KeyboardAvoidingView>
->>>>>>> origin/local-rentbhutan
     </SafeAreaView>
   );
 }
@@ -487,12 +343,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-<<<<<<< HEAD
-=======
   disabledButton: {
     opacity: 0.65,
   },
->>>>>>> origin/local-rentbhutan
   loginButtonText: {
     color: '#FFFFFF',
     fontSize: 16,
@@ -547,8 +400,4 @@ const styles = StyleSheet.create({
     color: '#333333',
     fontWeight: '500',
   },
-<<<<<<< HEAD
 });
-=======
-});
->>>>>>> origin/local-rentbhutan

@@ -1,7 +1,4 @@
-<<<<<<< HEAD
-=======
 
->>>>>>> origin/local-rentbhutan
 import React, { useState } from 'react';
 import {
   View,
@@ -10,24 +7,14 @@ import {
   Text,
   StyleSheet,
   TouchableOpacity,
-<<<<<<< HEAD
-
-  ScrollView,
-  TextInput,
-  Alert,
-=======
   ScrollView,
   TextInput,
   Alert,
   ActivityIndicator,
->>>>>>> origin/local-rentbhutan
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-<<<<<<< HEAD
-import CustomInput from '../components/CustomInput';
-=======
 import {
   createUserWithEmailAndPassword,
   updateProfile,
@@ -37,18 +24,11 @@ import { doc, setDoc, serverTimestamp } from 'firebase/firestore';
 
 import CustomInput from '../components/CustomInput';
 import { auth, db } from '../services/firebase';
->>>>>>> origin/local-rentbhutan
 
 export default function Register() {
   const router = useRouter();
   const params = useLocalSearchParams();
 
-<<<<<<< HEAD
-  const role = Array.isArray(params.role)
-    ? params.role[0]
-    : params.role || 'Tenant';
-
-=======
   const roleParam = Array.isArray(params.role)
     ? params.role[0]
     : params.role || 'Tenant';
@@ -57,21 +37,12 @@ export default function Register() {
     ? 'landlord'
     : 'tenant';
 
->>>>>>> origin/local-rentbhutan
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [acceptedTerms, setAcceptedTerms] = useState(false);
-<<<<<<< HEAD
-
-  const handleRegister = () => {
-    if (
-      !fullName.trim() ||
-      !email.trim() ||
-      !phone.trim() ||
-=======
   const [loading, setLoading] = useState(false);
 
   const handleRegister = async () => {
@@ -83,7 +54,6 @@ export default function Register() {
       !cleanName ||
       !cleanEmail ||
       !cleanPhone ||
->>>>>>> origin/local-rentbhutan
       !password ||
       !confirmPassword
     ) {
@@ -93,37 +63,24 @@ export default function Register() {
 
     const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-<<<<<<< HEAD
-    if (!emailPattern.test(email.trim())) {
-=======
     if (!emailPattern.test(cleanEmail)) {
->>>>>>> origin/local-rentbhutan
       Alert.alert('Invalid Email', 'Please enter a valid email address.');
       return;
     }
 
-<<<<<<< HEAD
-    if (phone.length !== 8) {
-      Alert.alert('Invalid Phone Number', 'Enter an 8-digit Bhutan phone number.');
-=======
     if (cleanPhone.length !== 8) {
       Alert.alert(
         'Invalid Phone Number',
         'Enter an 8-digit Bhutan phone number.'
       );
->>>>>>> origin/local-rentbhutan
       return;
     }
 
     if (password.length < 6) {
-<<<<<<< HEAD
-      Alert.alert('Weak Password', 'Password must contain at least 6 characters.');
-=======
       Alert.alert(
         'Weak Password',
         'Password must contain at least 6 characters.'
       );
->>>>>>> origin/local-rentbhutan
       return;
     }
 
@@ -133,20 +90,6 @@ export default function Register() {
     }
 
     if (!acceptedTerms) {
-<<<<<<< HEAD
-      Alert.alert('Terms Required', 'Please accept the terms and conditions.');
-      return;
-    }
-
-    router.push({
-      pathname: '/verify-otp',
-      params: {
-        role,
-        email: email.trim(),
-        purpose: 'register',
-      },
-    });
-=======
       Alert.alert(
         'Terms Required',
         'Please accept the terms and conditions.'
@@ -249,7 +192,6 @@ export default function Register() {
     } finally {
       setLoading(false);
     }
->>>>>>> origin/local-rentbhutan
   };
 
   return (
@@ -258,111 +200,6 @@ export default function Register() {
         style={{ flex: 1 }}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
-<<<<<<< HEAD
-        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-        <TouchableOpacity
-          style={styles.backButton}
-          onPress={() => router.back()}
-        >
-          <Ionicons name="arrow-back" size={23} color="#1A1A1A" />
-        </TouchableOpacity>
-
-        <Text style={styles.title}>Create Account</Text>
-        <Text style={styles.subtitle}>
-          Register as a {role.toLowerCase()} on RentBhutan
-        </Text>
-
-        <CustomInput
-          label="Full Name"
-          value={fullName}
-          onChangeText={setFullName}
-          placeholder="Enter your full name"
-          autoCapitalize="words"
-        />
-
-        <CustomInput
-          label="Email Address"
-          value={email}
-          onChangeText={setEmail}
-          placeholder="Enter your email"
-          keyboardType="email-address"
-        />
-
-        <Text style={styles.label}>Phone Number</Text>
-
-        <View style={styles.phoneContainer}>
-          <Text style={styles.countryCode}>+975</Text>
-
-          <View style={styles.phoneDivider} />
-
-          <TextInput
-            style={styles.phoneInput}
-            value={phone}
-            onChangeText={(value) =>
-              setPhone(value.replace(/[^0-9]/g, '').slice(0, 8))
-            }
-            placeholder="Enter 8-digit number"
-            placeholderTextColor="#9CA3AF"
-            keyboardType="phone-pad"
-            maxLength={8}
-          />
-        </View>
-
-        <CustomInput
-          label="Password"
-          value={password}
-          onChangeText={setPassword}
-          placeholder="Create a password"
-          secureTextEntry
-        />
-
-        <CustomInput
-          label="Confirm Password"
-          value={confirmPassword}
-          onChangeText={setConfirmPassword}
-          placeholder="Re-enter your password"
-          secureTextEntry
-        />
-
-        <TouchableOpacity
-          style={styles.termsRow}
-          onPress={() => setAcceptedTerms(!acceptedTerms)}
-        >
-          <Ionicons
-            name={acceptedTerms ? 'checkbox' : 'square-outline'}
-            size={22}
-            color={acceptedTerms ? '#5CB85C' : '#777777'}
-          />
-
-          <Text style={styles.termsText}>
-            I agree to the Terms and Conditions
-          </Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={styles.registerButton}
-          onPress={handleRegister}
-        >
-          <Text style={styles.registerButtonText}>Create Account</Text>
-        </TouchableOpacity>
-
-        <View style={styles.loginRow}>
-          <Text style={styles.normalText}>Already have an account? </Text>
-
-          <TouchableOpacity
-            onPress={() =>
-              router.push({
-                pathname: '/login',
-                params: { role },
-              })
-            }
-          >
-            <Text style={styles.linkText}>Login</Text>
-          </TouchableOpacity>
-        </View>
-      </ScrollView>
-          </KeyboardAvoidingView>
-=======
         <ScrollView
           contentContainerStyle={styles.content}
           keyboardShouldPersistTaps="handled"
@@ -481,7 +318,6 @@ export default function Register() {
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
->>>>>>> origin/local-rentbhutan
     </SafeAreaView>
   );
 }
@@ -564,12 +400,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-<<<<<<< HEAD
-=======
   disabledButton: {
     opacity: 0.65,
   },
->>>>>>> origin/local-rentbhutan
   registerButtonText: {
     color: '#FFFFFF',
     fontSize: 16,
@@ -589,8 +422,4 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
     fontSize: 14,
   },
-<<<<<<< HEAD
 });
-=======
-});
->>>>>>> origin/local-rentbhutan

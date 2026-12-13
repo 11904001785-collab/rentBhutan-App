@@ -1,9 +1,5 @@
 
-<<<<<<< HEAD
-import React from 'react';
-=======
 import React, { useEffect, useState } from 'react';
->>>>>>> origin/local-rentbhutan
 import {
   View,
   Text,
@@ -15,27 +11,15 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-<<<<<<< HEAD
-import { useProperties } from '../context/PropertiesContext';
-=======
 import { onAuthStateChanged } from 'firebase/auth';
 
 import { useProperties } from '../context/PropertiesContext';
 import { auth } from '../services/firebase';
->>>>>>> origin/local-rentbhutan
 import { COLORS } from '../constants/colors';
 import BottomNavigation from '../components/BottomNavigation';
 
 export default function LandlordHomeScreen() {
   const router = useRouter();
-<<<<<<< HEAD
-  const { properties, deleteProperty, updateProperty } = useProperties();
-
-  const total = properties.length;
-  const available = properties.filter(
-    (p) => p.available !== false
-  ).length;
-=======
 
   const { properties, deleteProperty, updateProperty } = useProperties();
 
@@ -66,7 +50,6 @@ export default function LandlordHomeScreen() {
     (property) => property.available !== false
   ).length;
 
->>>>>>> origin/local-rentbhutan
   const unavailable = total - available;
 
   const confirmDelete = (property) => {
@@ -91,178 +74,6 @@ export default function LandlordHomeScreen() {
   };
 
   return (
-<<<<<<< HEAD
-    <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
-      <View style={styles.screen}>
-      <ScrollView
-        style={styles.container}
-        contentContainerStyle={styles.content}
-        showsVerticalScrollIndicator={false}
-      >
-        {/* Dashboard Header */}
-        <View style={styles.header}>
-          <View>
-            <Text style={styles.greeting}>Landlord Dashboard</Text>
-            <Text style={styles.subtitle}>
-              Manage your rental properties
-            </Text>
-          </View>
-
-          <TouchableOpacity
-            style={styles.avatar}
-            onPress={() => router.push('/profile')}
-          >
-            <Text style={styles.avatarText}>L</Text>
-          </TouchableOpacity>
-        </View>
-
-        {/* Dashboard Statistics */}
-        <View style={styles.statsRow}>
-          <View style={styles.statCard}>
-            <Text style={styles.statNumber}>{total}</Text>
-            <Text style={styles.statLabel}>Total</Text>
-          </View>
-
-          <View style={styles.statCard}>
-            <Text style={[styles.statNumber, { color: '#16A36A' }]}>
-              {available}
-            </Text>
-            <Text style={styles.statLabel}>Available</Text>
-          </View>
-
-          <View style={styles.statCard}>
-            <Text style={[styles.statNumber, { color: '#D97706' }]}>
-              {unavailable}
-            </Text>
-            <Text style={styles.statLabel}>Unavailable</Text>
-          </View>
-        </View>
-
-        {/* Add Property Button */}
-        <TouchableOpacity
-          style={styles.addButton}
-          onPress={() => router.push('/add-property')}
-        >
-          <Text style={styles.addButtonText}>
-            ＋ Add New Property
-          </Text>
-        </TouchableOpacity>
-
-        {/* Properties Section */}
-        <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>Your Properties</Text>
-          <Text style={styles.count}>{total} listings</Text>
-        </View>
-
-        <Text style={styles.notice}>
-          Demo listings are shown here. Landlord account ownership will be
-          connected when authentication and the database are implemented.
-        </Text>
-
-        {properties.length === 0 ? (
-          <View style={styles.empty}>
-            <Text style={styles.emptyTitle}>No properties yet</Text>
-            <Text style={styles.emptyText}>
-              Add your first rental property to get started.
-            </Text>
-          </View>
-        ) : (
-          properties.map((property) => (
-            <View key={property.id} style={styles.propertyCard}>
-              {property.imageUri ? (
-                <Image
-                  source={{ uri: property.imageUri }}
-                  style={styles.propertyImage}
-                />
-              ) : (
-                <View style={styles.imagePlaceholder}>
-                  <Text style={styles.placeholderText}>Property</Text>
-                </View>
-              )}
-
-              <View style={styles.cardBody}>
-                <View style={styles.titleRow}>
-                  <Text
-                    style={styles.propertyTitle}
-                    numberOfLines={1}
-                  >
-                    {property.title}
-                  </Text>
-
-                  <View
-                    style={[
-                      styles.status,
-                      property.available === false
-                        ? styles.unavailableStatus
-                        : styles.availableStatus,
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.statusText,
-                        property.available === false
-                          ? styles.unavailableText
-                          : styles.availableText,
-                      ]}
-                    >
-                      {property.available === false
-                        ? 'Unavailable'
-                        : 'Available'}
-                    </Text>
-                  </View>
-                </View>
-
-                <Text style={styles.location}>
-                  {property.location}
-                </Text>
-
-                <Text style={styles.price}>
-                  Nu. {Number(property.price).toLocaleString('en-IN')}
-                  <Text style={styles.month}> / month</Text>
-                </Text>
-
-                {/* Property Actions */}
-                <View style={styles.actions}>
-                  <TouchableOpacity
-                    style={styles.editButton}
-                    onPress={() =>
-                      router.push({
-                        pathname: '/add-property',
-                        params: { id: String(property.id) },
-                      })
-                    }
-                  >
-                    <Text style={styles.editText}>Edit</Text>
-                  </TouchableOpacity>
-
-                  <TouchableOpacity
-                    style={styles.toggleButton}
-                    onPress={() => toggleAvailability(property)}
-                  >
-                    <Text style={styles.toggleText}>
-                      {property.available === false
-                        ? 'Make Available'
-                        : 'Mark Unavailable'}
-                    </Text>
-                  </TouchableOpacity>
-
-                  <TouchableOpacity
-                    style={styles.deleteButton}
-                    onPress={() => confirmDelete(property)}
-                  >
-                    <Text style={styles.deleteText}>Delete</Text>
-                  </TouchableOpacity>
-                </View>
-              </View>
-            </View>
-          ))
-        )}
-      </ScrollView>
-
-      {/* Landlord Bottom Navigation */}
-      <BottomNavigation role="landlord" active="home" />
-    </View>
-=======
     <SafeAreaView
       style={styles.safeArea}
       edges={['top', 'left', 'right']}
@@ -472,21 +283,16 @@ export default function LandlordHomeScreen() {
         {/* Landlord Bottom Navigation */}
         <BottomNavigation role="landlord" active="home" />
       </View>
->>>>>>> origin/local-rentbhutan
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-<<<<<<< HEAD
-  safeArea: { flex: 1, backgroundColor: '#F7F8FA' },
-=======
   safeArea: {
     flex: 1,
     backgroundColor: '#F7F8FA',
   },
 
->>>>>>> origin/local-rentbhutan
   screen: {
     flex: 1,
     backgroundColor: '#F7F8FA',
@@ -599,17 +405,6 @@ const styles = StyleSheet.create({
     fontSize: 12,
   },
 
-<<<<<<< HEAD
-  notice: {
-    fontSize: 12,
-    lineHeight: 18,
-    color: '#777777',
-    marginTop: 8,
-    marginBottom: 14,
-  },
-
-=======
->>>>>>> origin/local-rentbhutan
   propertyCard: {
     backgroundColor: '#FFFFFF',
     borderRadius: 13,

@@ -10,20 +10,6 @@ import React, {
 import { PROPERTIES } from '../data/properties';
 import { useDatabase } from '../database/DatabaseContext';
 
-<<<<<<< HEAD
-const PropertiesContext = createContext(null);
-
-function parseJsonArray(value) {
-  try {
-    const parsed = JSON.parse(value || '[]');
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
-}
-
-function propertyFromRow(row) {
-=======
 import { auth, db } from '../services/firebase';
 
 import { onAuthStateChanged } from 'firebase/auth';
@@ -137,82 +123,17 @@ const parseJSON = (value, fallback = []) => {
 const propertyFromRow = (row) => {
   const locationParts = parsePropertyLocation(row.location);
 
->>>>>>> origin/local-rentbhutan
   return {
     id: String(row.id),
     title: row.title || '',
     location: row.location || '',
-<<<<<<< HEAD
-=======
     dzongkhag: locationParts.dzongkhag,
     locality: locationParts.locality,
->>>>>>> origin/local-rentbhutan
     price: Number(row.price) || 0,
     bedrooms: Number(row.bedrooms) || 0,
     bathrooms: Number(row.bathrooms) || 0,
     type: row.type || 'Apartment',
     furnished: Boolean(row.furnished),
-<<<<<<< HEAD
-    available: row.available !== 0,
-    listed: row.listed || '',
-    amenities: parseJsonArray(row.amenities),
-    facilities: parseJsonArray(row.facilities),
-    landlord: row.landlord || '',
-    description: row.description || '',
-    imageUri: row.image_uri || null,
-  };
-}
-
-async function savePropertyToDatabase(database, property) {
-  const now = new Date().toISOString();
-
-  await database.runAsync(
-    `INSERT INTO properties (
-      id, title, location, price, bedrooms, bathrooms, type,
-      furnished, available, listed, amenities, facilities,
-      landlord, description, image_uri, sync_status, updated_at
-    )
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    ON CONFLICT(id) DO UPDATE SET
-      title = excluded.title,
-      location = excluded.location,
-      price = excluded.price,
-      bedrooms = excluded.bedrooms,
-      bathrooms = excluded.bathrooms,
-      type = excluded.type,
-      furnished = excluded.furnished,
-      available = excluded.available,
-      listed = excluded.listed,
-      amenities = excluded.amenities,
-      facilities = excluded.facilities,
-      landlord = excluded.landlord,
-      description = excluded.description,
-      image_uri = excluded.image_uri,
-      sync_status = 'local',
-      updated_at = excluded.updated_at`,
-    String(property.id),
-    property.title || '',
-    property.location || '',
-    Number(property.price) || 0,
-    Number(property.bedrooms) || 0,
-    Number(property.bathrooms) || 0,
-    property.type || 'Apartment',
-    property.furnished ? 1 : 0,
-    property.available === false ? 0 : 1,
-    property.listed || '',
-    JSON.stringify(property.amenities || []),
-    JSON.stringify(property.facilities || []),
-    property.landlord || '',
-    property.description || '',
-    property.imageUri || null,
-    'local',
-    now
-  );
-}
-
-export function PropertiesProvider({ children }) {
-  const { database, databaseReady, databaseError } = useDatabase();
-=======
     available: Boolean(row.available),
     listed: row.listed || '',
     amenities: parseJSON(row.amenities),
@@ -387,14 +308,11 @@ export const PropertiesProvider = ({ children }) => {
     databaseReady,
     databaseError,
   } = useDatabase();
->>>>>>> origin/local-rentbhutan
 
   const [properties, setProperties] = useState([]);
   const [propertiesLoading, setPropertiesLoading] = useState(true);
   const [propertiesError, setPropertiesError] = useState(null);
 
-<<<<<<< HEAD
-=======
   // ------------------------------------------------
   // LOAD LOCAL SQLITE PROPERTIES
   // ------------------------------------------------
@@ -467,71 +385,11 @@ export const PropertiesProvider = ({ children }) => {
   // FIREBASE AUTHENTICATION AND FIRESTORE SYNC
   // ------------------------------------------------
 
->>>>>>> origin/local-rentbhutan
   useEffect(() => {
     if (!databaseReady || !database) return;
 
     let isMounted = true;
 
-<<<<<<< HEAD
-    async function loadProperties() {
-      try {
-        setPropertiesLoading(true);
-        setPropertiesError(null);
-
-        const result = await database.getFirstAsync(
-          'SELECT COUNT(*) AS total FROM properties'
-        );
-
-        if (Number(result?.total || 0) === 0) {
-          for (const property of PROPERTIES) {
-            await savePropertyToDatabase(database, {
-              ...property,
-              id: String(property.id),
-              imageUri: property.imageUri || null,
-            });
-          }
-        }
-
-        const rows = await database.getAllAsync(
-          'SELECT * FROM properties ORDER BY updated_at DESC, id DESC'
-        );
-
-        if (isMounted) {
-          setProperties(rows.map(propertyFromRow));
-        }
-      } catch (error) {
-        console.error('Failed to load properties:', error);
-        if (isMounted) setPropertiesError(error);
-      } finally {
-        if (isMounted) setPropertiesLoading(false);
-      }
-    }
-
-    loadProperties();
-
-    return () => {
-      isMounted = false;
-    };
-  }, [database, databaseReady]);
-
-  const addProperty = useCallback(
-    async (data) => {
-      if (!databaseReady || !database) {
-        throw new Error('The database is not ready. Please try again.');
-      }
-
-      const newProperty = {
-        ...data,
-        id: Date.now().toString(),
-        listed: 'Listed just now',
-      };
-
-      await savePropertyToDatabase(database, newProperty);
-      setProperties((current) => [newProperty, ...current]);
-
-      return newProperty;
-=======
     const unsubscribe = onAuthStateChanged(
       auth,
       async (user) => {
@@ -677,44 +535,10 @@ export const PropertiesProvider = ({ children }) => {
 
         throw error;
       }
->>>>>>> origin/local-rentbhutan
     },
     [database, databaseReady]
   );
 
-<<<<<<< HEAD
-  const updateProperty = useCallback(
-    async (id, data) => {
-      if (!databaseReady || !database) {
-        throw new Error('The database is not ready. Please try again.');
-      }
-
-      const existingProperty = properties.find(
-        (property) => String(property.id) === String(id)
-      );
-
-      if (!existingProperty) {
-        throw new Error('Property not found.');
-      }
-
-      const updatedProperty = {
-        ...existingProperty,
-        ...data,
-        id: existingProperty.id,
-      };
-
-      await savePropertyToDatabase(database, updatedProperty);
-
-      setProperties((current) =>
-        current.map((property) =>
-          String(property.id) === String(id)
-            ? updatedProperty
-            : property
-        )
-      );
-
-      return updatedProperty;
-=======
   // ------------------------------------------------
   // UPDATE PROPERTY
   // ------------------------------------------------
@@ -790,67 +614,10 @@ export const PropertiesProvider = ({ children }) => {
 
         throw error;
       }
->>>>>>> origin/local-rentbhutan
     },
     [database, databaseReady, properties]
   );
 
-<<<<<<< HEAD
-  const deleteProperty = useCallback(
-    async (id) => {
-      if (!databaseReady || !database) {
-        throw new Error('The database is not ready. Please try again.');
-      }
-
-      await database.runAsync(
-        'DELETE FROM properties WHERE id = ?',
-        String(id)
-      );
-
-      setProperties((current) =>
-        current.filter(
-          (property) => String(property.id) !== String(id)
-        )
-      );
-    },
-    [database, databaseReady]
-  );
-
-  const getProperty = useCallback(
-    (id) =>
-      properties.find(
-        (property) => String(property.id) === String(id)
-      ),
-    [properties]
-  );
-
-  return (
-    <PropertiesContext.Provider
-      value={{
-        properties,
-        propertiesLoading,
-        propertiesError: propertiesError || databaseError,
-        addProperty,
-        updateProperty,
-        deleteProperty,
-        getProperty,
-      }}
-    >
-      {children}
-    </PropertiesContext.Provider>
-  );
-}
-
-export function useProperties() {
-  const context = useContext(PropertiesContext);
-
-  if (!context) {
-    throw new Error('useProperties must be used inside PropertiesProvider');
-  }
-
-  return context;
-}
-=======
   // ------------------------------------------------
   // DELETE PROPERTY
   // ------------------------------------------------
@@ -965,4 +732,3 @@ export const useProperties = () => {
 
   return context;
 };
->>>>>>> origin/local-rentbhutan

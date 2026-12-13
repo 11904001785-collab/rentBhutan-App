@@ -5,26 +5,102 @@ import React, {
   useState,
   useCallback,
   useEffect,
+  useRef,
 } from 'react';
 
-import { CHAT_LIST } from '../data/chats';
 import { useDatabase } from '../database/DatabaseContext';
+import { auth, db } from '../services/firebase';
+import { onAuthStateChanged } from 'firebase/auth';
+
+import {
+  collection,
+  doc,
+  getDoc,
+  getDocs,
+  onSnapshot,
+  orderBy,
+  query,
+  serverTimestamp,
+  setDoc,
+  writeBatch,
+  where,
+} from 'firebase/firestore';
 
 const ChatContext = createContext(null);
 
-function parseMetadata(json) {
-  try {
-    return json ? JSON.parse(json) : {};
-  } catch {
-    return {};
-  }
-}
+function formatTime(value) {
+  if (!value) return '';
 
-function formatTime(date) {
+  const date = value.toDate
+    ? value.toDate()
+    : new Date(value);
+
+  if (Number.isNaN(date.getTime())) return '';
+
   return date.toLocaleTimeString([], {
     hour: '2-digit',
     minute: '2-digit',
   });
+}
+
+function toISOString(value) {
+  if (!value) return new Date().toISOString();
+
+  const date = value.toDate
+    ? value.toDate()
+    : new Date(value);
+
+  if (Number.isNaN(date.getTime())) {
+    return new Date().toISOString();
+  }
+
+  return date.toISOString();
+}
+
+function getInitials(name) {
+  return (name || 'User')
+    .split(' ')
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0])
+    .join('')
+    .toUpperCase();
+}
+
+function getChatName(chat, role) {
+  return role === 'tenant'
+    ? chat.landlordName || 'Landlord'
+    : chat.tenantName || 'Tenant';
+}
+
+function createChatObject(id, data, role, messages = []) {
+  const name = getChatName(data, role);
+
+  return {
+    id,
+    tenantId: data.tenantId,
+    landlordId: data.landlordId,
+    participantIds: data.participantIds || [],
+    propertyId: data.propertyId,
+    propertyTitle: data.propertyTitle || '',
+    property: data.propertyTitle || '',
+    propertyLocation: data.propertyLocation || '',
+    propertyImage: data.propertyImage || '',
+    price: data.propertyPrice || '',
+    tenantName: data.tenantName || '',
+    landlordName: data.landlordName || '',
+    name,
+    avatar: getInitials(name),
+    group: false,
+    lastMessage: data.lastMessage || '',
+    time: formatTime(data.lastMessageAt),
+    updatedAt: toISOString(data.updatedAt),
+    unreadFor: {
+      tenant: Boolean(data.unreadForTenant),
+      landlord: Boolean(data.unreadForLandlord),
+    },
+    messages,
+  };
 }
 
 export function ChatProvider({ children }) {
@@ -34,265 +110,680 @@ export function ChatProvider({ children }) {
   const [chatsLoading, setChatsLoading] = useState(true);
   const [chatError, setChatError] = useState(null);
 
-  // Load conversations and their messages from SQLite.
-  const loadChats = useCallback(async () => {
+  const [currentUserId, setCurrentUserId] = useState(null);
+  const [currentUserRole, setCurrentUserRole] = useState(null);
+  const [currentUserName, setCurrentUserName] = useState('');
+
+  const messageUnsubscribers = useRef({});
+  const messageCache = useRef({});
+
+  // -------------------------------------------------------
+  // SQLITE LOCAL CACHE
+  // -------------------------------------------------------
+
+  const cacheChat = useCallback(async (chat) => {
     if (!database) return;
 
-    try {
-      const rows = await database.getAllAsync(`
-        SELECT *
-        FROM chats
-        ORDER BY updated_at DESC
-      `);
+    const metadata = {
+      name: chat.name || '',
+      avatar: chat.avatar || '',
+      property: chat.property || chat.propertyTitle || '',
+      price: chat.price || '',
+      propertyTitle: chat.propertyTitle || '',
+      propertyId: chat.propertyId || '',
+      propertyLocation: chat.propertyLocation || '',
+      propertyImage: chat.propertyImage || '',
+    };
 
-      const loadedChats = [];
-
-      for (const row of rows) {
-        const metadata = parseMetadata(row.metadata_json);
-
-        const messages = await database.getAllAsync(
-          `SELECT *
-           FROM messages
-           WHERE chat_id = ?
-           ORDER BY created_at ASC`,
-          row.id
-        );
-
-        loadedChats.push({
-          id: String(row.id),
-          name: metadata.name || row.title || 'Unknown',
-          avatar: metadata.avatar || '?',
-          group: Boolean(metadata.group),
-          property: metadata.property || '',
-          price: metadata.price || '',
-          lastMessage: row.last_message || '',
-          time: row.time || '',
-          unreadFor: {
-            tenant: Boolean(row.unread_for_tenant),
-            landlord: Boolean(row.unread_for_landlord),
-          },
-          messages: messages.map((message) => ({
-            id: String(message.id),
-            text: message.text,
-            sender: message.sender,
-            time: message.time || '',
-            createdAt: message.created_at,
-            read: Boolean(message.read),
-          })),
-        });
-      }
-
-      setChats(loadedChats);
-      setChatError(null);
-    } catch (error) {
-      console.error('Failed to load chats:', error);
-      setChatError(error.message);
-    }
-  }, [database]);
-
-  // Insert the existing sample conversations only when
-  // the database has no conversations yet.
-  const seedChats = useCallback(async () => {
-    if (!database) return;
-
-    const result = await database.getFirstAsync(
-      'SELECT COUNT(*) AS total FROM chats'
+    await database.runAsync(
+      `INSERT OR REPLACE INTO chats (
+        id,
+        property_id,
+        tenant_id,
+        landlord_id,
+        title,
+        last_message,
+        time,
+        unread_for_tenant,
+        unread_for_landlord,
+        metadata_json,
+        updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      String(chat.id),
+      String(chat.propertyId || ''),
+      String(chat.tenantId || ''),
+      String(chat.landlordId || ''),
+      chat.name || '',
+      chat.lastMessage || '',
+      chat.time || '',
+      chat.unreadFor?.tenant ? 1 : 0,
+      chat.unreadFor?.landlord ? 1 : 0,
+      JSON.stringify(metadata),
+      chat.updatedAt || new Date().toISOString()
     );
-
-    if (Number(result?.total || 0) > 0) {
-      return;
-    }
-
-    const baseTime = Date.now();
-
-    for (let chatIndex = 0; chatIndex < CHAT_LIST.length; chatIndex++) {
-      const chat = CHAT_LIST[chatIndex];
-
-      const chatId = String(chat.id);
-      const messages = chat.messages || [];
-      const metadata = {
-        name: chat.name,
-        avatar: chat.avatar,
-        group: Boolean(chat.group),
-        property: chat.property || '',
-        price: chat.price || '',
-      };
-
-      const latestMessage =
-        messages.length > 0
-          ? messages[messages.length - 1].text
-          : chat.lastMessage || '';
-
-      const createdAt = new Date(
-        baseTime + chatIndex
-      ).toISOString();
-
-      await database.runAsync(
-        `INSERT OR IGNORE INTO chats (
-          id,
-          title,
-          last_message,
-          time,
-          unread_for_tenant,
-          unread_for_landlord,
-          metadata_json,
-          updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-        chatId,
-        chat.name,
-        latestMessage,
-        chat.time || '',
-        chat.unread ? 1 : 0,
-        0,
-        JSON.stringify(metadata),
-        createdAt
-      );
-
-      for (let messageIndex = 0; messageIndex < messages.length; messageIndex++) {
-        const message = messages[messageIndex];
-
-        const messageId =
-          `seed-${chatId}-message-${messageIndex + 1}`;
-
-        const messageCreatedAt = new Date(
-          baseTime + chatIndex + messageIndex
-        ).toISOString();
-
-        const sender =
-          message.sender === 'me' ? 'tenant' : 'landlord';
-
-        await database.runAsync(
-          `INSERT OR IGNORE INTO messages (
-            id,
-            chat_id,
-            text,
-            sender,
-            time,
-            created_at,
-            read
-          ) VALUES (?, ?, ?, ?, ?, ?, ?)`,
-          messageId,
-          chatId,
-          message.text,
-          sender,
-          message.time || '',
-          messageCreatedAt,
-          0
-        );
-      }
-    }
   }, [database]);
 
-  // Initialize sample data if necessary, then load SQLite data.
+  const cacheMessage = useCallback(async (chatId, message) => {
+    if (!database) return;
+
+    await database.runAsync(
+      `INSERT OR REPLACE INTO messages (
+        id,
+        chat_id,
+        text,
+        sender,
+        time,
+        created_at,
+        read
+      ) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      String(message.id),
+      String(chatId),
+      message.text || '',
+      message.sender || '',
+      message.time || '',
+      message.createdAt || new Date().toISOString(),
+      message.read ? 1 : 0
+    );
+  }, [database]);
+
+  // -------------------------------------------------------
+  // AUTHENTICATED USER PROFILE
+  // -------------------------------------------------------
+
   useEffect(() => {
     let active = true;
 
-    async function initializeChats() {
-      if (!databaseReady || !database) return;
+    const unsubscribe = onAuthStateChanged(auth, async (user) => {
+      if (!active) return;
+
+      setChats([]);
+      setCurrentUserId(null);
+      setCurrentUserRole(null);
+      setCurrentUserName('');
+      setChatsLoading(true);
+      setChatError(null);
+
+      Object.values(messageUnsubscribers.current).forEach(
+        (stopListening) => stopListening()
+      );
+
+      messageUnsubscribers.current = {};
+      messageCache.current = {};
+
+      if (!user) {
+        setChatsLoading(false);
+        return;
+      }
 
       try {
-        setChatsLoading(true);
+        const profileSnapshot = await getDoc(
+          doc(db, 'users', user.uid)
+        );
 
-        await seedChats();
-        await loadChats();
+        if (!active) return;
+
+        if (!profileSnapshot.exists()) {
+          throw new Error(
+            'Your Firebase user profile was not found.'
+          );
+        }
+
+        const profile = profileSnapshot.data();
+
+        if (!['tenant', 'landlord'].includes(profile.role)) {
+          throw new Error(
+            'Your account has an invalid user role.'
+          );
+        }
+
+        setCurrentUserId(user.uid);
+        setCurrentUserRole(profile.role);
+        setCurrentUserName(
+          profile.fullName || user.displayName || 'User'
+        );
       } catch (error) {
-        console.error('Chat initialization failed:', error);
+        console.error('Chat profile loading failed:', error);
 
         if (active) {
           setChatError(error.message);
-        }
-      } finally {
-        if (active) {
           setChatsLoading(false);
         }
       }
-    }
-
-    initializeChats();
+    });
 
     return () => {
       active = false;
+      unsubscribe();
     };
-  }, [databaseReady, database, seedChats, loadChats]);
+  }, []);
 
-  // Save a new message in SQLite.
-  const sendMessage = useCallback(
-    async (chatId, senderRole, text) => {
-      const trimmed = text.trim();
+  // -------------------------------------------------------
+  // REAL-TIME CONVERSATION AND MESSAGE LISTENERS
+  // -------------------------------------------------------
 
-      if (
-        !database ||
-        !trimmed ||
-        !['tenant', 'landlord'].includes(senderRole)
-      ) {
-        return;
-      }
+  useEffect(() => {
+    if (
+      !databaseReady ||
+      !database ||
+      !currentUserId ||
+      !currentUserRole
+    ) {
+      return;
+    }
 
-      try {
-        const id =
-          `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    let active = true;
 
-        const now = new Date();
-        const createdAt = now.toISOString();
-        const time = formatTime(now);
+    setChatsLoading(true);
+    setChatError(null);
 
-        await database.runAsync(
-          `INSERT INTO messages (
-            id,
-            chat_id,
-            text,
-            sender,
-            time,
-            created_at,
-            read
-          ) VALUES (?, ?, ?, ?, ?, ?, ?)`,
-          id,
-          String(chatId),
-          trimmed,
-          senderRole,
-          time,
-          createdAt,
-          0
+    const chatsQuery = query(
+      collection(db, 'chats'),
+      where(
+        'participantIds',
+        'array-contains',
+        currentUserId
+      )
+    );
+
+    const unsubscribeChats = onSnapshot(
+      chatsQuery,
+      async (snapshot) => {
+        if (!active) return;
+
+        const newChatIds = new Set(
+          snapshot.docs.map((item) => item.id)
         );
 
-        await database.runAsync(
-          `UPDATE chats
-           SET last_message = ?,
-               time = ?,
-               unread_for_tenant = ?,
-               unread_for_landlord = ?,
-               updated_at = ?
-           WHERE id = ?`,
-          trimmed,
-          time,
-          senderRole === 'tenant' ? 0 : 1,
-          senderRole === 'landlord' ? 0 : 1,
-          createdAt,
-          String(chatId)
+        // Remove message listeners for chats that are no
+        // longer returned by the conversation query.
+        Object.keys(messageUnsubscribers.current).forEach(
+          (chatId) => {
+            if (!newChatIds.has(chatId)) {
+              messageUnsubscribers.current[chatId]();
+              delete messageUnsubscribers.current[chatId];
+              delete messageCache.current[chatId];
+            }
+          }
         );
 
-        await loadChats();
-      } catch (error) {
-        console.error('Failed to save message:', error);
-        setChatError(error.message);
+        const loadedChats = snapshot.docs.map((item) => {
+          const data = item.data();
+
+          return createChatObject(
+            item.id,
+            data,
+            currentUserRole,
+            messageCache.current[item.id] || []
+          );
+        });
+
+        setChats(loadedChats);
+
+        // Cache conversation information in SQLite.
+        for (const chat of loadedChats) {
+          try {
+            await cacheChat(chat);
+          } catch (error) {
+            console.error('Chat cache failed:', error);
+          }
+        }
+
+        if (!active) return;
+
+        // Attach one real-time message listener per chat.
+        loadedChats.forEach((chat) => {
+          if (messageUnsubscribers.current[chat.id]) return;
+
+          const messagesQuery = query(
+            collection(
+              db,
+              'chats',
+              chat.id,
+              'messages'
+            ),
+            orderBy('createdAt', 'asc')
+          );
+
+          const unsubscribeMessages = onSnapshot(
+            messagesQuery,
+            async (messageSnapshot) => {
+              if (!active) return;
+
+              const messages = messageSnapshot.docs.map(
+                (messageDoc) => {
+                  const data = messageDoc.data();
+
+                  return {
+                    id: messageDoc.id,
+                    text: data.text || '',
+                    sender: data.senderRole || '',
+                    senderId: data.senderId || '',
+                    time: formatTime(data.createdAt),
+                    createdAt: toISOString(data.createdAt),
+                    read: Boolean(data.read),
+                  };
+                }
+              );
+
+              messageCache.current[chat.id] = messages;
+
+              // Update the SQLite message cache.
+              for (const message of messages) {
+                try {
+                  await cacheMessage(chat.id, message);
+                } catch (error) {
+                  console.error(
+                    'Message cache failed:',
+                    error
+                  );
+                }
+              }
+
+              if (!active) return;
+
+              setChats((previous) =>
+                previous.map((item) =>
+                  item.id === chat.id
+                    ? { ...item, messages }
+                    : item
+                )
+              );
+            },
+            (error) => {
+              console.error(
+                `Message listener failed for chat ${chat.id}:`,
+                error.code,
+                error.message
+              );
+
+              if (active) {
+                setChatError(
+                  `Unable to load messages (${error.code || 'permission error'}).`
+                );
+              }
+            }
+          );
+
+          messageUnsubscribers.current[chat.id] =
+            unsubscribeMessages;
+        });
+
+        if (active) {
+          setChatsLoading(false);
+        }
+      },
+      (error) => {
+        console.error(
+          'Chat listener failed:',
+          error.code,
+          error.message
+        );
+
+        if (active) {
+          setChatError(error.message);
+          setChatsLoading(false);
+        }
       }
+    );
+
+    return () => {
+      active = false;
+      unsubscribeChats();
+
+      Object.values(messageUnsubscribers.current).forEach(
+        (stopListening) => stopListening()
+      );
+
+      messageUnsubscribers.current = {};
+      messageCache.current = {};
+    };
+  }, [
+    databaseReady,
+    database,
+    currentUserId,
+    currentUserRole,
+    cacheChat,
+    cacheMessage,
+  ]);
+
+  // -------------------------------------------------------
+  // START OR REOPEN A PROPERTY CONVERSATION
+  // -------------------------------------------------------
+
+  const startConversation = useCallback(
+    async (property) => {
+      if (!auth.currentUser || !currentUserId) {
+        throw new Error(
+          'Please log in before contacting a landlord.'
+        );
+      }
+
+      if (currentUserRole !== 'tenant') {
+        throw new Error(
+          'Only tenants can start a landlord conversation.'
+        );
+      }
+
+      if (!property?.id) {
+        throw new Error('The selected property is invalid.');
+      }
+
+      const propertyId = String(property.id);
+
+      const propertySnapshot = await getDoc(
+        doc(db, 'properties', propertyId)
+      );
+
+      if (!propertySnapshot.exists()) {
+        throw new Error(
+          'This property could not be found.'
+        );
+      }
+
+      const propertyData = propertySnapshot.data();
+
+      if (propertyData.status !== 'published') {
+        throw new Error(
+          'This property is not available for enquiries.'
+        );
+      }
+
+      const landlordId = propertyData.createdBy;
+
+      if (!landlordId || landlordId === currentUserId) {
+        throw new Error(
+          'You cannot contact yourself as a landlord.'
+        );
+      }
+
+      // Read only the signed-in tenant's profile.
+      const tenantSnapshot = await getDoc(
+        doc(db, 'users', currentUserId)
+      );
+
+      if (!tenantSnapshot.exists()) {
+        throw new Error(
+          'Your user profile could not be found.'
+        );
+      }
+
+      const tenant = tenantSnapshot.data();
+
+      if (tenant.role !== 'tenant') {
+        throw new Error(
+          'Your account is not registered as a tenant.'
+        );
+      }
+
+      // Do not read the landlord's private user document.
+      const landlordName =
+        propertyData.landlordName ||
+        propertyData.landlord ||
+        propertyData.ownerName ||
+        'Landlord';
+
+      const tenantName =
+        tenant.fullName ||
+        auth.currentUser.displayName ||
+        'Tenant';
+
+      // One conversation per tenant + landlord + property.
+      const chatId = [
+        'chat',
+        encodeURIComponent(currentUserId),
+        encodeURIComponent(landlordId),
+        encodeURIComponent(propertyId),
+      ].join('_');
+
+      const chatRef = doc(db, 'chats', chatId);
+      const existingChat = await getDoc(chatRef);
+
+      if (existingChat.exists()) {
+        const existingData = existingChat.data();
+
+        if (
+          existingData.tenantId !== currentUserId ||
+          existingData.landlordId !== landlordId ||
+          existingData.propertyId !== propertyId ||
+          !existingData.participantIds?.includes(currentUserId)
+        ) {
+          throw new Error(
+            'This conversation could not be verified.'
+          );
+        }
+      } else {
+        const propertyTitle =
+          propertyData.title ||
+          property.title ||
+          'Rental Property';
+
+        const newChat = {
+          tenantId: currentUserId,
+          landlordId,
+          propertyId,
+
+          participantIds: [
+            currentUserId,
+            landlordId,
+          ],
+
+          tenantName,
+          landlordName,
+
+          propertyTitle,
+          propertyLocation:
+            propertyData.location ||
+            property.location ||
+            '',
+
+          propertyImage:
+            propertyData.imageUri ||
+            propertyData.imageUrl ||
+            propertyData.image ||
+            property.imageUri ||
+            '',
+
+          propertyPrice: String(
+            propertyData.price ??
+            property.price ??
+            ''
+          ),
+
+          lastMessage: '',
+          lastMessageAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+
+          unreadForTenant: false,
+          unreadForLandlord: false,
+
+          createdAt: serverTimestamp(),
+        };
+
+        await setDoc(chatRef, newChat);
+      }
+
+      const savedChat = await getDoc(chatRef);
+
+      if (savedChat.exists()) {
+        const chat = createChatObject(
+          chatId,
+          savedChat.data(),
+          currentUserRole
+        );
+
+        await cacheChat(chat);
+      }
+
+      return chatId;
     },
-    [database, loadChats]
+    [
+      currentUserId,
+      currentUserRole,
+      cacheChat,
+    ]
   );
 
-  // Mark a conversation as read for the selected role.
-  const markAsRead = useCallback(
-    async (chatId, role) => {
+  // -------------------------------------------------------
+  // SEND MESSAGE
+  // -------------------------------------------------------
+
+  const sendMessage = useCallback(
+    async (chatId, text) => {
+      const trimmed = String(text || '').trim();
+
+      if (!trimmed) return;
+
+      if (!auth.currentUser || !currentUserId) {
+        throw new Error(
+          'You must be logged in to send messages.'
+        );
+      }
+
+      if (!['tenant', 'landlord'].includes(currentUserRole)) {
+        throw new Error('Your account role could not be verified.');
+      }
+
+      const chatRef = doc(
+        db,
+        'chats',
+        String(chatId)
+      );
+
+      const chatSnapshot = await getDoc(chatRef);
+
+      if (!chatSnapshot.exists()) {
+        throw new Error(
+          'Conversation not found or access denied.'
+        );
+      }
+
+      const chatData = chatSnapshot.data();
+
       if (
-        !database ||
-        !['tenant', 'landlord'].includes(role)
+        !chatData.participantIds?.includes(currentUserId) ||
+        (
+          chatData.tenantId !== currentUserId &&
+          chatData.landlordId !== currentUserId
+        )
+      ) {
+        throw new Error(
+          'You are not allowed to send messages in this conversation.'
+        );
+      }
+
+      const messageRef = doc(
+        collection(chatRef, 'messages')
+      );
+
+      const batch = writeBatch(db);
+
+      batch.set(messageRef, {
+        text: trimmed,
+        senderId: currentUserId,
+        senderRole: currentUserRole,
+        createdAt: serverTimestamp(),
+        read: false,
+      });
+
+      batch.update(chatRef, {
+        lastMessage: trimmed,
+        lastMessageAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+
+        unreadForTenant:
+          currentUserRole === 'tenant' ? false : true,
+
+        unreadForLandlord:
+          currentUserRole === 'landlord' ? false : true,
+      });
+
+      await batch.commit();
+
+      // Cache the sent message locally.
+      const now = new Date();
+
+      await cacheMessage(String(chatId), {
+        id: messageRef.id,
+        text: trimmed,
+        sender: currentUserRole,
+        senderId: currentUserId,
+        time: formatTime(now),
+        createdAt: now.toISOString(),
+        read: false,
+      });
+    },
+    [
+      currentUserId,
+      currentUserRole,
+      cacheMessage,
+    ]
+  );
+
+  // -------------------------------------------------------
+  // MARK CONVERSATION AS READ
+  // -------------------------------------------------------
+
+  const markAsRead = useCallback(
+    async (chatId) => {
+      if (!auth.currentUser || !currentUserId) return;
+
+      const chatRef = doc(
+        db,
+        'chats',
+        String(chatId)
+      );
+
+      const chatSnapshot = await getDoc(chatRef);
+
+      if (!chatSnapshot.exists()) return;
+
+      const chatData = chatSnapshot.data();
+
+      if (
+        !chatData.participantIds?.includes(currentUserId)
       ) {
         return;
       }
 
-      try {
+      const unreadField =
+        currentUserRole === 'tenant'
+          ? 'unreadForTenant'
+          : 'unreadForLandlord';
+
+      const messagesSnapshot = await getDocs(
+        collection(
+          db,
+          'chats',
+          String(chatId),
+          'messages'
+        )
+      );
+
+      const batch = writeBatch(db);
+
+      batch.update(chatRef, {
+        [unreadField]: false,
+      });
+
+      messagesSnapshot.docs.forEach((messageDoc) => {
+        const message = messageDoc.data();
+
+        if (
+          message.senderId !== currentUserId &&
+          message.read !== true
+        ) {
+          batch.update(messageDoc.ref, {
+            read: true,
+          });
+        }
+      });
+
+      await batch.commit();
+
+      // Update SQLite unread state.
+      if (database) {
         const unreadColumn =
-          role === 'tenant'
+          currentUserRole === 'tenant'
             ? 'unread_for_tenant'
             : 'unread_for_landlord';
 
@@ -309,16 +800,36 @@ export function ChatProvider({ children }) {
            WHERE chat_id = ?
            AND sender != ?`,
           String(chatId),
-          role
+          currentUserRole
         );
-
-        await loadChats();
-      } catch (error) {
-        console.error('Failed to mark chat as read:', error);
       }
     },
-    [database, loadChats]
+    [
+      currentUserId,
+      currentUserRole,
+      database,
+    ]
   );
+
+  // -------------------------------------------------------
+  // CLEAN UP MESSAGE LISTENERS
+  // -------------------------------------------------------
+
+  useEffect(() => {
+    return () => {
+      Object.values(messageUnsubscribers.current).forEach(
+        (stopListening) => stopListening()
+      );
+
+      messageUnsubscribers.current = {};
+      messageCache.current = {};
+    };
+  }, []);
+
+  const refreshChats = useCallback(() => {
+    // Firestore onSnapshot keeps this list updated automatically.
+    return Promise.resolve();
+  }, []);
 
   return (
     <ChatContext.Provider
@@ -326,9 +837,15 @@ export function ChatProvider({ children }) {
         chats,
         chatsLoading,
         chatError,
+
+        currentUserId,
+        currentUserRole,
+        currentUserName,
+
+        startConversation,
         sendMessage,
         markAsRead,
-        refreshChats: loadChats,
+        refreshChats,
       }}
     >
       {children}
@@ -340,7 +857,9 @@ export function useChats() {
   const context = useContext(ChatContext);
 
   if (!context) {
-    throw new Error('useChats must be used inside ChatProvider');
+    throw new Error(
+      'useChats must be used inside ChatProvider'
+    );
   }
 
   return context;
