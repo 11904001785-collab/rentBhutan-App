@@ -9,7 +9,6 @@ import {
   TouchableOpacity,
   ScrollView,
   Alert,
-  Image,
   ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -228,45 +227,6 @@ export default function Login() {
             </TouchableOpacity>
           </View>
 
-          <View style={styles.dividerContainer}>
-            <View style={styles.divider} />
-            <Text style={styles.orText}>OR</Text>
-            <View style={styles.divider} />
-          </View>
-
-          <TouchableOpacity
-            style={styles.socialButton}
-            onPress={() =>
-              Alert.alert(
-                'Google Login',
-                'Google authentication will be integrated in a later step.'
-              )
-            }
-            disabled={loading}
-          >
-            <Image
-              source={{
-                uri: 'https://www.google.com/images/branding/googleg/1x/googleg_standard_color_128dp.png',
-              }}
-              style={styles.googleLogo}
-              resizeMode="contain"
-            />
-            <Text style={styles.socialText}>Continue with Google</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={styles.socialButton}
-            onPress={() =>
-              Alert.alert(
-                'Facebook Login',
-                'Facebook authentication will be integrated in a later step.'
-              )
-            }
-            disabled={loading}
-          >
-            <Ionicons name="logo-facebook" size={21} color="#1877F2" />
-            <Text style={styles.socialText}>Continue with Facebook</Text>
-          </TouchableOpacity>
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -365,39 +325,10 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
     fontSize: 14,
   },
-  dividerContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginVertical: 25,
-  },
-  divider: {
-    flex: 1,
-    height: 1,
-    backgroundColor: '#E5E7EB',
-  },
-  orText: {
-    marginHorizontal: 12,
-    color: '#9CA3AF',
-    fontSize: 12,
-  },
-  socialButton: {
-    height: 50,
-    borderWidth: 1,
-    borderColor: '#E5E7EB',
-    borderRadius: 10,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 12,
-  },
-  googleLogo: {
-    width: 21,
-    height: 21,
-  },
-  socialText: {
-    marginLeft: 12,
-    fontSize: 14,
-    color: '#333333',
-    fontWeight: '500',
-  },
+
+
+
+
+
+
 });

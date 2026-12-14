@@ -345,10 +345,10 @@ export const PropertiesProvider = ({ children }) => {
               database,
               {
                 ...normalized,
-                id: String(normalized.id),
+                id: `demo_${String(normalized.id)}`,
                 createdBy: '',
               },
-              'local'
+              'demo'
             );
           }
 
@@ -394,6 +394,8 @@ export const PropertiesProvider = ({ children }) => {
       auth,
       async (user) => {
         if (!user) {
+          const demoRows = await database.getAllAsync("SELECT * FROM properties WHERE sync_status = 'demo' OR created_by IS NULL OR created_by = '' ORDER BY updated_at DESC");
+          if (isMounted) setProperties(demoRows.map(propertyFromRow));
           return;
         }
 
@@ -428,6 +430,15 @@ export const PropertiesProvider = ({ children }) => {
               cloudProperty,
               'synced'
             );
+          }
+
+          // Reconcile cached cloud listings against Firestore. Demo data is kept separate.
+          const liveCloudIds = snapshot.docs.map((item) => item.id);
+          const staleRows = await database.getAllAsync("SELECT id FROM properties WHERE sync_status = 'synced'");
+          for (const row of staleRows) {
+            if (!liveCloudIds.includes(String(row.id))) {
+              await database.runAsync("DELETE FROM properties WHERE id = ? AND sync_status = 'synced'", String(row.id));
+            }
           }
 
           if (!isMounted) return;

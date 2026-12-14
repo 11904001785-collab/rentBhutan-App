@@ -10,7 +10,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter, useLocalSearchParams } from 'expo-router';
+import { useRouter } from 'expo-router';
 
 import { useChats } from '../context/ChatContext';
 import { COLORS } from '../constants/colors';
@@ -20,11 +20,9 @@ const FILTERS = ['All', 'Unread', 'Groups'];
 
 export default function ChatsScreen() {
   const router = useRouter();
-  const params = useLocalSearchParams();
 
-  const role = params.role === 'landlord' ? 'landlord' : 'tenant';
-
-  const { chats = [], chatsLoading } = useChats();
+  const { chats = [], chatsLoading, currentUserRole } = useChats();
+  const role = currentUserRole === 'landlord' ? 'landlord' : 'tenant';
 
   const [search, setSearch] = useState('');
   const [activeFilter, setActiveFilter] = useState('All');

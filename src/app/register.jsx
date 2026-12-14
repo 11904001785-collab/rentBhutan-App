@@ -19,6 +19,7 @@ import {
   createUserWithEmailAndPassword,
   updateProfile,
   signOut,
+  deleteUser,
 } from 'firebase/auth';
 import { doc, setDoc, serverTimestamp } from 'firebase/firestore';
 
@@ -150,13 +151,15 @@ export default function Register() {
     } catch (error) {
       console.error('Registration error:', error);
 
-      // If the Firebase account was created but saving the profile failed,
-      // sign out and explain that the account already exists.
-      if (createdUser && auth.currentUser) {
+      // Compensating action: do not leave an Auth account without its Firestore profile.
+      let cleanupSucceeded = false;
+      if (createdUser && auth.currentUser?.uid === createdUser.uid) {
         try {
-          await signOut(auth);
-        } catch (signOutError) {
-          console.error('Sign-out after registration error:', signOutError);
+          await deleteUser(createdUser);
+          cleanupSucceeded = true;
+        } catch (cleanupError) {
+          console.error('Could not roll back incomplete Firebase account:', cleanupError);
+          try { await signOut(auth); } catch (signOutError) { console.error('Sign-out failed:', signOutError); }
         }
       }
 
@@ -178,13 +181,12 @@ export default function Register() {
         case 'permission-denied':
         case 'firestore/permission-denied':
           message = createdUser
-            ? 'Your Firebase account was created, but Firestore could not save your profile. Check your Firestore security rules. This email may already be registered, so do not register again until the profile issue is fixed.'
+            ? (cleanupSucceeded ? 'Firestore could not save your profile. The incomplete Firebase account was rolled back. Check your Firestore security rules and try again.' : 'Firebase created the account, but its profile could not be saved and automatic rollback failed. Do not register again yet; check Firebase Authentication and Firestore for this email.')
             : 'Firestore access was denied. Please check your database security rules.';
           break;
         default:
           if (createdUser) {
-            message =
-              'Your Firebase account may have been created, but saving the profile or completing registration failed. Check Firebase Authentication and Firestore before trying again.';
+            message = cleanupSucceeded ? 'Registration could not be completed. The incomplete account was removed; please try again after checking your connection.' : 'Registration may have created an incomplete account. Do not retry yet; check Firebase Authentication and Firestore first.';
           }
       }
 

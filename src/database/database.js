@@ -95,7 +95,8 @@ export async function initializeDatabase() {
           read INTEGER DEFAULT 0,
           metadata_json TEXT,
           created_at TEXT,
-          role TEXT NOT NULL DEFAULT 'tenant'
+          role TEXT NOT NULL DEFAULT 'tenant',
+          user_id TEXT
         );
 
         CREATE TABLE IF NOT EXISTS sync_queue (
@@ -140,6 +141,9 @@ export async function initializeDatabase() {
         `);
       }
 
+      const hasNotificationUserId = notificationColumns.some(column => column.name === 'user_id');
+      if (!hasNotificationUserId) await db.execAsync('ALTER TABLE notifications ADD COLUMN user_id TEXT');
+
       // Existing notifications without a role belong to the tenant
       // until their intended ownership is established.
       await db.runAsync(
@@ -149,8 +153,10 @@ export async function initializeDatabase() {
       );
 
       await db.execAsync(`
-        CREATE INDEX IF NOT EXISTS idx_notifications_role
-        ON notifications(role);
+        CREATE INDEX IF NOT EXISTS idx_notifications_role ON notifications(role);
+        CREATE INDEX IF NOT EXISTS idx_notifications_user_id ON notifications(user_id);
+        CREATE INDEX IF NOT EXISTS idx_saved_properties_user_id ON saved_properties(user_id);
+        CREATE INDEX IF NOT EXISTS idx_properties_created_by ON properties(created_by);
       `);
 
       databaseInstance = db;

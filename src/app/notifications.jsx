@@ -9,17 +9,17 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter, useLocalSearchParams } from 'expo-router';
+import { useRouter } from 'expo-router';
 
 import { useNotifications } from '../context/NotificationsContext';
+import { useProfile } from '../context/ProfileContext';
 import { COLORS } from '../constants/colors';
 import BottomNavigation from '../components/BottomNavigation';
 
 export default function NotificationsScreen() {
   const router = useRouter();
-  const params = useLocalSearchParams();
-  const role = params.role === 'landlord' ? 'landlord' : 'tenant';
-
+  const { profile } = useProfile();
+  const role = profile?.role === 'landlord' ? 'landlord' : 'tenant';
   const {
     notifications,
     selectedIds,
@@ -28,7 +28,7 @@ export default function NotificationsScreen() {
     deleteSelected,
     markAllAsRead,
     markAsRead,
-  } = useNotifications(role);
+  } = useNotifications();
 
   const allSelected =
     notifications.length > 0 &&
@@ -204,7 +204,7 @@ export default function NotificationsScreen() {
           <Text style={styles.markReadText}>Mark all as read</Text>
         </TouchableOpacity>
 
-        <BottomNavigation role={role} active="chat" />
+        <BottomNavigation role={role} active="" />
       </View>
     </SafeAreaView>
   );

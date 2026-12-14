@@ -9,41 +9,11 @@ import React, {
 } from 'react';
 
 import { useDatabase } from '../database/DatabaseContext';
+import { useProfile } from './ProfileContext';
+import { auth } from '../services/firebase';
 
 const NotificationsContext = createContext(null);
 
-const INITIAL_NOTIFICATIONS = [
-  {
-    id: 'tenant-1',
-    title: 'Your viewing request has been submitted.',
-    time: '1 hour ago',
-    read: false,
-  },
-  {
-    id: 'tenant-2',
-    title: 'Your viewing request has been accepted.',
-    time: '15 hours ago',
-    read: false,
-  },
-  {
-    id: 'tenant-3',
-    title: 'A new property is available in your preferred location.',
-    time: '21 hours ago',
-    read: true,
-  },
-  {
-    id: 'landlord-1',
-    title: 'Your property listing has been updated.',
-    time: '1 hour ago',
-    read: false,
-  },
-  {
-    id: 'landlord-2',
-    title: 'A tenant has sent a viewing request.',
-    time: '15 hours ago',
-    read: false,
-  },
-];
 
 function getDateGroup(dateValue) {
   if (!dateValue) return 'Today';
@@ -78,14 +48,14 @@ function mapNotification(row) {
     time: row.time || '',
     group: getDateGroup(row.created_at),
     read: Boolean(row.read),
-    metadata: row.metadata_json
-      ? JSON.parse(row.metadata_json)
-      : null,
+    metadata: (() => { try { return row.metadata_json ? JSON.parse(row.metadata_json) : null; } catch { return null; } })(),
   };
 }
 
 export function NotificationsProvider({ children }) {
   const { database, databaseReady } = useDatabase();
+  const { userId, profile } = useProfile();
+  const role = profile?.role === 'landlord' ? 'landlord' : 'tenant';
 
   const [notifications, setNotifications] = useState([]);
   const [selectedIds, setSelectedIds] = useState([]);
@@ -93,15 +63,15 @@ export function NotificationsProvider({ children }) {
   const [notificationsError, setNotificationsError] = useState(null);
 
   const loadNotifications = useCallback(async () => {
-    if (!databaseReady || !database) return;
+    if (!databaseReady || !database || !userId || auth.currentUser?.uid !== userId) { setNotifications([]); setNotificationsLoading(false); return; }
 
     try {
       setNotificationsLoading(true);
       setNotificationsError(null);
 
       const rows = await database.getAllAsync(
-        `SELECT * FROM notifications
-         ORDER BY created_at DESC`
+        `SELECT * FROM notifications WHERE user_id = ? AND role = ?
+         ORDER BY created_at DESC`, userId, role
       );
 
       setNotifications(rows.map(mapNotification));
@@ -111,79 +81,9 @@ export function NotificationsProvider({ children }) {
     } finally {
       setNotificationsLoading(false);
     }
-  }, [database, databaseReady]);
+  }, [database, databaseReady, userId, role]);
 
-  const seedNotifications = useCallback(async () => {
-    if (!databaseReady || !database) return;
-
-    const result = await database.getFirstAsync(
-      'SELECT COUNT(*) AS total FROM notifications'
-    );
-
-    if (Number(result?.total || 0) > 0) return;
-
-    const now = new Date();
-
-    for (const notification of INITIAL_NOTIFICATIONS) {
-      const isLandlord = notification.id.startsWith('landlord-');
-      const role = isLandlord ? 'landlord' : 'tenant';
-
-      const createdAt = new Date(
-        now.getTime() -
-          (notification.time === '1 hour ago' ? 60 : 15 * 60) *
-            60 *
-            1000
-      ).toISOString();
-
-      await database.runAsync(
-        `INSERT INTO notifications (
-          id,
-          title,
-          time,
-          "read",
-          metadata_json,
-          created_at,
-          role
-        ) VALUES (?, ?, ?, ?, ?, ?, ?)`,
-        notification.id,
-        notification.title,
-        notification.time,
-        notification.read ? 1 : 0,
-        null,
-        createdAt,
-        role
-      );
-    }
-  }, [database, databaseReady]);
-
-  useEffect(() => {
-    if (!databaseReady || !database) return;
-
-    let active = true;
-
-    async function initialize() {
-      try {
-        await seedNotifications();
-
-        if (active) {
-          await loadNotifications();
-        }
-      } catch (error) {
-        console.error('Notification initialization failed:', error);
-
-        if (active) {
-          setNotificationsError(error);
-          setNotificationsLoading(false);
-        }
-      }
-    }
-
-    initialize();
-
-    return () => {
-      active = false;
-    };
-  }, [database, databaseReady, seedNotifications, loadNotifications]);
+  useEffect(() => { loadNotifications(); }, [loadNotifications]);
 
   const toggleSelection = useCallback((id) => {
     setSelectedIds((current) =>
@@ -207,8 +107,8 @@ export function NotificationsProvider({ children }) {
     try {
       for (const id of selectedIds) {
         await database.runAsync(
-          'DELETE FROM notifications WHERE id = ?',
-          String(id)
+          'DELETE FROM notifications WHERE id = ? AND user_id = ?',
+          String(id), userId
         );
       }
 
@@ -221,27 +121,27 @@ export function NotificationsProvider({ children }) {
       console.error('Failed to delete notifications:', error);
       throw error;
     }
-  }, [database, selectedIds]);
+  }, [database, selectedIds, userId]);
 
   const markAllAsRead = useCallback(async () => {
     if (!database) return;
 
     await database.runAsync(
-      'UPDATE notifications SET "read" = 1'
+      'UPDATE notifications SET "read" = 1 WHERE user_id = ? AND role = ?', userId, role
     );
 
     setNotifications((current) =>
       current.map((item) => ({ ...item, read: true }))
     );
-  }, [database]);
+  }, [database, userId, role]);
 
   const markAsRead = useCallback(
     async (id) => {
       if (!database) return;
 
       await database.runAsync(
-        'UPDATE notifications SET "read" = 1 WHERE id = ?',
-        String(id)
+        'UPDATE notifications SET "read" = 1 WHERE id = ? AND user_id = ?',
+        String(id), userId
       );
 
       setNotifications((current) =>
@@ -252,13 +152,13 @@ export function NotificationsProvider({ children }) {
         )
       );
     },
-    [database]
+    [database, userId]
   );
 
   const addNotification = useCallback(
     async (notification) => {
-      if (!databaseReady || !database) {
-        throw new Error('The database is not ready.');
+      if (!databaseReady || !database || !userId || auth.currentUser?.uid !== userId) {
+        throw new Error('Sign in before creating a notification.');
       }
 
       const id = String(
@@ -268,15 +168,8 @@ export function NotificationsProvider({ children }) {
       const createdAt = new Date().toISOString();
 
       await database.runAsync(
-        `INSERT INTO notifications (
-          id,
-          title,
-          time,
-          "read",
-          metadata_json,
-          created_at,
-          role
-        ) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO notifications (id,title,time,"read",metadata_json,created_at,role,user_id)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
         id,
         notification.title || '',
         notification.time || 'Just now',
@@ -285,12 +178,13 @@ export function NotificationsProvider({ children }) {
           ? JSON.stringify(notification.metadata)
           : null,
         createdAt,
-        notification.role === 'landlord' ? 'landlord' : 'tenant'
+        role,
+        userId
       );
 
       await loadNotifications();
     },
-    [database, databaseReady, loadNotifications]
+    [database, databaseReady, loadNotifications, role, userId]
   );
 
   const value = useMemo(

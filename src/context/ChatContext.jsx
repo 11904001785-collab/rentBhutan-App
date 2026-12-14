@@ -276,6 +276,41 @@ export function ChatProvider({ children }) {
     setChatsLoading(true);
     setChatError(null);
 
+    // Restore this account's cached conversations/messages immediately while Firestore reconnects.
+    (async () => {
+      try {
+        const cachedRows = await database.getAllAsync(
+          'SELECT * FROM chats WHERE tenant_id = ? OR landlord_id = ? ORDER BY updated_at DESC',
+          currentUserId, currentUserId
+        );
+        const restored = [];
+        for (const row of cachedRows) {
+          let metadata = {};
+          try { metadata = row.metadata_json ? JSON.parse(row.metadata_json) : {}; } catch { metadata = {}; }
+          const messageRows = await database.getAllAsync(
+            'SELECT * FROM messages WHERE chat_id = ? ORDER BY created_at ASC', String(row.id)
+          );
+          const cachedMessages = messageRows.map(message => ({
+            id: String(message.id), text: message.text || '', sender: message.sender || '',
+            senderId: '', time: message.time || '', createdAt: message.created_at || '', read: Boolean(message.read),
+          }));
+          messageCache.current[String(row.id)] = cachedMessages;
+          const data = {
+            tenantId: row.tenant_id, landlordId: row.landlord_id,
+            participantIds: [row.tenant_id, row.landlord_id].filter(Boolean),
+            propertyId: row.property_id, propertyTitle: metadata.propertyTitle || metadata.property || '',
+            propertyLocation: metadata.propertyLocation || '', propertyImage: metadata.propertyImage || '',
+            propertyPrice: metadata.price || '', tenantName: currentUserRole === 'tenant' ? currentUserName : (metadata.name || 'Tenant'),
+            landlordName: currentUserRole === 'landlord' ? currentUserName : (metadata.name || 'Landlord'),
+            lastMessage: row.last_message || '', updatedAt: row.updated_at || '',
+            unreadForTenant: Boolean(row.unread_for_tenant), unreadForLandlord: Boolean(row.unread_for_landlord),
+          };
+          restored.push(createChatObject(String(row.id), data, currentUserRole, cachedMessages));
+        }
+        if (active && restored.length) setChats(restored);
+      } catch (cacheError) { console.warn('Unable to restore cached chats:', cacheError); }
+    })();
+
     const chatsQuery = query(
       collection(db, 'chats'),
       where(
@@ -452,6 +487,8 @@ export function ChatProvider({ children }) {
 
   const startConversation = useCallback(
     async (property) => {
+      let operation = 'validate signed-in user';
+      try {
       if (!auth.currentUser || !currentUserId) {
         throw new Error(
           'Please log in before contacting a landlord.'
@@ -470,6 +507,7 @@ export function ChatProvider({ children }) {
 
       const propertyId = String(property.id);
 
+      operation = `read property ${propertyId}`;
       const propertySnapshot = await getDoc(
         doc(db, 'properties', propertyId)
       );
@@ -497,6 +535,7 @@ export function ChatProvider({ children }) {
       }
 
       // Read only the signed-in tenant's profile.
+      operation = `read tenant profile ${currentUserId}`;
       const tenantSnapshot = await getDoc(
         doc(db, 'users', currentUserId)
       );
@@ -536,6 +575,7 @@ export function ChatProvider({ children }) {
       ].join('_');
 
       const chatRef = doc(db, 'chats', chatId);
+      operation = `check conversation ${chatId}`;
       const existingChat = await getDoc(chatRef);
 
       if (existingChat.exists()) {
@@ -599,9 +639,11 @@ export function ChatProvider({ children }) {
           createdAt: serverTimestamp(),
         };
 
+        operation = `create conversation ${chatId}`;
         await setDoc(chatRef, newChat);
       }
 
+      operation = `confirm conversation ${chatId}`;
       const savedChat = await getDoc(chatRef);
 
       if (savedChat.exists()) {
@@ -615,6 +657,13 @@ export function ChatProvider({ children }) {
       }
 
       return chatId;
+      } catch (error) {
+        console.error(`Unable to start conversation while attempting to ${operation}:`, error.code || '', error.message || error);
+        if (error.code === 'permission-denied' || error.code === 'firestore/permission-denied') {
+          throw new Error(`Firebase denied permission while attempting to ${operation}. Check that the property is published, its createdBy field matches the landlord Firebase UID, and your Firestore chat rules allow this tenant to create the conversation.`);
+        }
+        throw error;
+      }
     },
     [
       currentUserId,

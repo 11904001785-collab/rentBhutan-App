@@ -63,7 +63,7 @@ export default function EditProfileScreen() {
     }
   };
 
-  const saveProfile = () => {
+  const saveProfile = async () => {
     if (!fullName.trim()) {
       Alert.alert('Missing information', 'Please enter your full name.');
       return;
@@ -84,22 +84,12 @@ export default function EditProfileScreen() {
       return;
     }
 
-    updateProfile({
-      fullName: fullName.trim(),
-      email: email.trim(),
-      phone: phone.trim(),
-      avatar,
-    });
-
-    Alert.alert('Profile updated', 'Your profile has been updated.', [
-      {
-        text: 'OK',
-        onPress: () => router.replace({
-          pathname: '/profile',
-          params: { role },
-        }),
-      },
-    ]);
+    try {
+      await updateProfile({ fullName: fullName.trim(), phone: phone.trim(), avatar });
+      Alert.alert('Profile updated', 'Your profile has been updated on this account.', [{ text: 'OK', onPress: () => router.replace({ pathname: '/profile', params: { role } }) }]);
+    } catch (error) {
+      Alert.alert('Unable to update profile', error.message || 'Please try again.');
+    }
   };
 
   return (
@@ -175,7 +165,7 @@ export default function EditProfileScreen() {
             />
           </View>
 
-          <Text style={styles.label}>Email Address</Text>
+          <Text style={styles.label}>Email Address (read-only)</Text>
           <View style={styles.inputContainer}>
             <Ionicons
               name="mail-outline"
@@ -186,7 +176,8 @@ export default function EditProfileScreen() {
               style={styles.input}
               value={email}
               onChangeText={setEmail}
-              placeholder="Enter your email address"
+              editable={false}
+              placeholder="Email address is managed by Firebase"
               placeholderTextColor={COLORS.textSecondary}
               keyboardType="email-address"
               autoCapitalize="none"

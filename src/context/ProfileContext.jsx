@@ -1,160 +1,56 @@
-
-import React, {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useState,
-} from 'react';
-
+import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { onAuthStateChanged } from 'firebase/auth';
+import { doc, getDoc, updateDoc, serverTimestamp } from 'firebase/firestore';
+import { auth, db } from '../services/firebase';
 import { useDatabase } from '../database/DatabaseContext';
 
 const ProfileContext = createContext(null);
-const LOCAL_USER_ID = 'local-user';
-
-const DEFAULT_PROFILE = {
-  fullName: 'RentBhutan User',
-  email: '',
-  phone: '+975',
-  avatar: null,
-  role: 'tenant',
-};
-
-function mapUser(row) {
-  return {
-    fullName: row.full_name || '',
-    email: row.email || '',
-    phone: row.phone || '',
-    avatar: row.avatar || null,
-    role: row.role || 'tenant',
-  };
-}
+const EMPTY = { fullName: '', email: '', phone: '', avatar: null, role: 'tenant' };
 
 export function ProfileProvider({ children }) {
   const { database, databaseReady } = useDatabase();
-
-  const [profile, setProfile] = useState(DEFAULT_PROFILE);
+  const [profile, setProfile] = useState(EMPTY);
+  const [userId, setUserId] = useState(null);
   const [profileLoading, setProfileLoading] = useState(true);
   const [profileError, setProfileError] = useState(null);
 
   useEffect(() => {
-    if (!databaseReady || !database) return;
-
-    let isMounted = true;
-
-    async function loadProfile() {
+    let active = true;
+    const stop = onAuthStateChanged(auth, async (user) => {
+      if (!active) return;
+      setUserId(user?.uid || null); setProfile(EMPTY); setProfileError(null);
+      if (!user) { setProfileLoading(false); return; }
+      setProfileLoading(true);
       try {
-        setProfileLoading(true);
-        setProfileError(null);
-
-        let user = await database.getFirstAsync(
-          'SELECT * FROM users WHERE id = ?',
-          LOCAL_USER_ID
-        );
-
-        if (!user) {
+        const snapshot = await getDoc(doc(db, 'users', user.uid));
+        if (!snapshot.exists()) throw new Error('Your account profile is missing. Please contact support before continuing.');
+        const data = snapshot.data();
+        const cached = databaseReady && database ? await database.getFirstAsync('SELECT avatar FROM users WHERE id = ?', user.uid) : null;
+        const next = { fullName: data.fullName || user.displayName || '', email: data.email || user.email || '', phone: data.phone || '', avatar: cached?.avatar || null, role: data.role === 'landlord' ? 'landlord' : 'tenant' };
+        if (active) setProfile(next);
+        if (databaseReady && database) {
           const now = new Date().toISOString();
-
-          await database.runAsync(
-            `INSERT INTO users (
-              id, full_name, email, phone, avatar, role,
-              created_at, updated_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-            LOCAL_USER_ID,
-            DEFAULT_PROFILE.fullName,
-            DEFAULT_PROFILE.email,
-            DEFAULT_PROFILE.phone,
-            null,
-            DEFAULT_PROFILE.role,
-            now,
-            now
-          );
-
-          user = await database.getFirstAsync(
-            'SELECT * FROM users WHERE id = ?',
-            LOCAL_USER_ID
-          );
+          await database.runAsync(`INSERT INTO users (id,full_name,email,phone,avatar,role,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET full_name=excluded.full_name,email=excluded.email,phone=excluded.phone,avatar=excluded.avatar,role=excluded.role,updated_at=excluded.updated_at`, user.uid, next.fullName, next.email, next.phone, next.avatar, next.role, now, now);
         }
-
-        if (isMounted && user) {
-          setProfile(mapUser(user));
-        }
-      } catch (error) {
-        console.error('Failed to load profile:', error);
-        if (isMounted) setProfileError(error);
-      } finally {
-        if (isMounted) setProfileLoading(false);
-      }
-    }
-
-    loadProfile();
-
-    return () => {
-      isMounted = false;
-    };
+      } catch (e) { console.error('Profile load failed:', e); if (active) setProfileError(e); }
+      finally { if (active) setProfileLoading(false); }
+    });
+    return () => { active = false; stop(); };
   }, [database, databaseReady]);
 
-  const updateProfile = useCallback(
-    async (updates) => {
-      if (!databaseReady || !database) {
-        throw new Error('The database is not ready. Please try again.');
-      }
+  const updateProfile = useCallback(async (updates) => {
+    const user = auth.currentUser;
+    if (!user || user.uid !== userId) throw new Error('Please sign in again to update your profile.');
+    if (!databaseReady || !database) throw new Error('The database is not ready. Please try again.');
+    // Email changes require Firebase re-authentication; keep the authenticated email immutable here.
+    if (updates.email && updates.email.trim().toLowerCase() !== (user.email || '').toLowerCase()) throw new Error('Email changes require a separate verified email-change process.');
+    const next = { ...profile, ...updates, email: user.email || profile.email, role: profile.role };
+    await updateDoc(doc(db, 'users', user.uid), { fullName: next.fullName || '', phone: next.phone || '', updatedAt: serverTimestamp() });
+    const now = new Date().toISOString();
+    await database.runAsync(`INSERT INTO users (id,full_name,email,phone,avatar,role,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET full_name=excluded.full_name,phone=excluded.phone,avatar=excluded.avatar,updated_at=excluded.updated_at`, user.uid, next.fullName || '', next.email || '', next.phone || '', next.avatar || null, next.role, now, now);
+    setProfile(next); return next;
+  }, [database, databaseReady, profile, userId]);
 
-      const updatedProfile = {
-        ...profile,
-        ...updates,
-      };
-
-      const now = new Date().toISOString();
-
-      await database.runAsync(
-        `INSERT INTO users (
-          id, full_name, email, phone, avatar, role,
-          created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-        ON CONFLICT(id) DO UPDATE SET
-          full_name = excluded.full_name,
-          email = excluded.email,
-          phone = excluded.phone,
-          avatar = excluded.avatar,
-          role = excluded.role,
-          updated_at = excluded.updated_at`,
-        LOCAL_USER_ID,
-        updatedProfile.fullName || '',
-        updatedProfile.email || '',
-        updatedProfile.phone || '',
-        updatedProfile.avatar || null,
-        updatedProfile.role || 'tenant',
-        now,
-        now
-      );
-
-      setProfile(updatedProfile);
-      return updatedProfile;
-    },
-    [database, databaseReady, profile]
-  );
-
-  return (
-    <ProfileContext.Provider
-      value={{
-        profile,
-        updateProfile,
-        profileLoading,
-        profileError,
-      }}
-    >
-      {children}
-    </ProfileContext.Provider>
-  );
+  return <ProfileContext.Provider value={{ profile, userId, updateProfile, profileLoading, profileError }}>{children}</ProfileContext.Provider>;
 }
-
-export function useProfile() {
-  const context = useContext(ProfileContext);
-
-  if (!context) {
-    throw new Error('useProfile must be used inside ProfileProvider');
-  }
-
-  return context;
-}
+export function useProfile() { const value = useContext(ProfileContext); if (!value) throw new Error('useProfile must be used inside ProfileProvider'); return value; }
